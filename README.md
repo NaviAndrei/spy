@@ -1,0 +1,122 @@
+# spy — laptop intrusion detector
+
+Runs quietly in the background on your Windows laptop. When you **arm** it
+before stepping away, any keyboard or mouse activity triggers an email to you
+with a timestamp, hostname, approximate location (via public IP), and a
+screenshot of what's on screen.
+
+## How it works
+
+- **`spy run`** starts the background watcher and a system tray icon
+  (right red dot). It starts **disarmed** — using your laptop normally does
+  nothing.
+- Click **Arm** in the tray (or run `spy arm`) before you walk away.
+- Any keyboard/mouse input after that moment sends **one alert email**, then
+  a **60-second cooldown** (configurable) before another alert can fire, so
+  your inbox isn't flooded while the intruder keeps typing.
+- When you're back, click **Disarm** (or run `spy disarm`).
+
+### What it can't see (by OS design, not a bug)
+
+Windows runs the **lock screen** on a separate "secure desktop" that no
+ordinary user-session app — including this one — is allowed to observe. So
+`spy` can't screenshot or read input typed *at* the lock screen. It reliably
+catches activity the moment the interactive desktop is live (i.e. someone is
+in your unlocked session), which is the scenario "arm before you step away,
+alert if touched" is built for.
+
+## Setup
+
+1. **Install Python 3.11+** on the Windows laptop (from python.org; check
+   "Add python.exe to PATH" during install).
+2. **Clone/copy this repo** onto the laptop, then in the folder:
+   ```
+   pip install -r requirements.txt
+   ```
+3. **Create a Gmail App Password**:
+   - Enable 2-Step Verification on the Gmail account (required for App
+     Passwords): https://myaccount.google.com/security
+   - Generate one at https://myaccount.google.com/apppasswords
+     (choose "Other" / name it "spy").
+4. **Configure spy**:
+   ```
+   copy config.example.toml %APPDATA%\spy\config.toml
+   ```
+   Edit `%APPDATA%\spy\config.toml`:
+   - `email.sender` — the Gmail address the App Password belongs to.
+   - `email.app_password` — the 16-character App Password (spaces are fine).
+   - `email.recipient` — defaults to `andrei.ivan1208@gmail.com`; change if
+     needed.
+5. **Verify email works**:
+   ```
+   python -m spy test-email
+   ```
+   You should get a "spy: test email" in your inbox within seconds.
+
+## Running it continuously
+
+Run manually:
+```
+python -m spy run
+```
+
+Or install it to start automatically at every login (no admin rights
+needed):
+```
+powershell -ExecutionPolicy Bypass -File install_startup.ps1
+```
+This drops a shortcut in your Startup folder that launches
+`pythonw -m spy run` (no console window) whenever you log in. It always
+starts **disarmed** — you still arm it manually each time you step away.
+
+## CLI reference
+
+| Command              | Effect                                            |
+|-----------------------|---------------------------------------------------|
+| `spy run`             | Start the watcher + tray icon (blocks)             |
+| `spy arm`             | Arm — next activity triggers an alert              |
+| `spy disarm`          | Disarm — stop alerting                             |
+| `spy status`          | Show armed/disarmed and last alert time            |
+| `spy test-email`      | Send a one-off test email to verify SMTP config    |
+
+## Configuration reference (`config.toml`)
+
+```toml
+[email]
+sender = "you@gmail.com"
+app_password = "xxxx xxxx xxxx xxxx"   # Gmail App Password
+recipient = "andrei.ivan1208@gmail.com"
+
+[detector]
+poll_interval_seconds = 0.2   # how often to check for new input
+
+[alert]
+cooldown_seconds = 60         # min seconds between two alert emails
+```
+
+`config.toml` is git-ignored — never commit your real App Password. Only
+`config.example.toml` (with placeholders) is tracked.
+
+## Development / running the tests
+
+The core logic (arming, cooldown, config parsing, email composition) has no
+OS-specific dependencies and is unit tested with mocks — it runs on any
+platform:
+
+```
+pip install -r requirements.txt
+pip install pytest
+python -m pytest
+```
+
+The real Windows input detector (`spy/detector_windows.py`, using
+`GetLastInputInfo`) and the tray icon are only exercised on an actual Windows
+machine.
+
+## Out of scope
+
+- Capturing input/screenshots on the Windows lock screen (OS security
+  boundary — see above).
+- Webcam capture (screenshot was chosen instead).
+- Auto-arm-on-idle or passphrase-based disarm (arming/disarming is fully
+  manual, via CLI or tray).

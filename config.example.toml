@@ -1,0 +1,21 @@
+# Copy this file to config.toml (in the same folder as spy, or in
+# %APPDATA%\spy\config.toml on Windows) and fill in your details.
+# config.toml is git-ignored -- never commit your real App Password.
+
+[email]
+# Gmail address to send FROM. Must have an "App Password" generated at
+# https://myaccount.google.com/apppasswords (requires 2-Step Verification
+# enabled on the account).
+sender = "you@gmail.com"
+app_password = "xxxx xxxx xxxx xxxx"
+
+# Address to send the alert TO. Defaults to `sender` if left blank.
+recipient = "andrei.ivan1208@gmail.com"
+
+[detector]
+# How often (seconds) to poll for keyboard/mouse activity while armed.
+poll_interval_seconds = 0.2
+
+[alert]
+# Minimum seconds between two alert emails, even if activity continues.
+cooldown_seconds = 60
