@@ -70,6 +70,7 @@ def cmd_run(_args: argparse.Namespace) -> int:
         return 1
 
     store = _store()
+    store.disarm()  # the armed state persists on disk; never start armed
     detector = get_default_detector()
 
     # Poll loop runs on a background thread; tray (if available) owns the
