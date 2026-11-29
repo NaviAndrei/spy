@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import sys
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -15,7 +15,7 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class EmailConfig:
     sender: str
-    app_password: str
+    app_password: str = field(repr=False)  # keep it out of logs and tracebacks
     recipient: str
 
 

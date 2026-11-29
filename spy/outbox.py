@@ -41,10 +41,16 @@ class Outbox:
     ) -> PendingAlert:
         """Store an alert, taking ownership of the screenshot file."""
         alert = PendingAlert(uuid.uuid4().hex[:8], details, now, not_before)
-        self.directory.mkdir(parents=True, exist_ok=True)
-        if screenshot is not None:
-            shutil.move(screenshot, self._png(alert.alert_id))
-        self._write(alert)
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            if screenshot is not None:
+                shutil.move(screenshot, self._png(alert.alert_id))
+            self._write(alert)
+        except Exception:
+            # Nothing would ever send or delete what is left behind.
+            _discard(screenshot, self._png(alert.alert_id),
+                     self.directory / f"{alert.alert_id}.tmp")
+            raise
         for old in self.pending()[:-MAX_PENDING]:
             log.warning("Too many pending alerts, dropping the oldest",
                         extra={"alert_id": old.alert_id})
@@ -62,7 +68,11 @@ class Outbox:
             except OSError:
                 continue  # locked or just removed: try again next time
             except (ValueError, TypeError, KeyError) as e:
-                log.warning("Setting aside unreadable pending alert %s: %s", path.name, e)
+                log.warning("Setting aside unreadable pending alert %s and deleting "
+                            "its screenshot: %s", path.name, e)
+                # It can never be sent. Delete first: if that fails, the entry
+                # is still .json and the next pass tries again.
+                self._png(path.stem).unlink(missing_ok=True)
                 path.replace(path.with_suffix(".bad"))
         return sorted(alerts, key=lambda a: a.created_ts)
 
@@ -96,6 +106,18 @@ class Outbox:
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(asdict(alert)), encoding="utf-8")
         os.replace(tmp, path)
+
+
+def _discard(*paths: Path | None) -> None:
+    """Delete files that exist. A failure is logged, not raised, so it can't
+    hide the error that led here."""
+    for path in paths:
+        if path is None:
+            continue
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            log.warning("Could not delete %s", path.name)
 
 
 def default_outbox_path() -> Path:

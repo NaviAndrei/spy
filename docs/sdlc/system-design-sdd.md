@@ -561,3 +561,40 @@ All are **Accepted** by the sign-off in section 6. Date 2026-11-29.
 One person holds these roles, so sign no sooner than 24 hours after finishing the review (R-06). **That wait was not observed:** the document was signed the day it was written. Entered on the owner's instruction.
 
 **Open at signing:** spike results, NFR targets being reachable (spike S4 not run), secrets staying out of logs, repository and CI, and personal-data flows matching section 4.4.
+
+### 6.1 Check of the four open items, 2026-11-29
+
+All four stay unticked.
+
+| Item | Done | Why it stays open |
+|---|---|---|
+| Spikes S1 to S4 | S4 passed; S1 to S3 run in part ([results](feasibility.md#21-results-2026-11-29)) | S1 and S2 counts and the S3 reboot need the owner |
+| NFR targets | See below | NFR-01 not verified end to end; NFR-02 to NFR-04 cannot be measured before v2.0 exists; NFR-05 and NFR-06 not measured on the full app while armed |
+| Secrets | Two latent leaks fixed with tests (the config object printed the app password; non-text log fields skipped address masking). `tests/test_no_secrets.py` scans committable files. A pattern scan of git history found only the placeholder and the test dummy | No CI exists, and nothing runs the tests automatically on commit or push. The scans match patterns; the real password was not compared |
+| Personal-data flows | Traced with the real code, network and mail server faked | **They do not match section 4.4** (below) |
+
+**Performance targets**
+
+| NFR | Target | Measured | Result |
+|---|---|---|---|
+| NFR-01 | Screenshot within 1.0 s of input, p95 | Capture p95 198 ms plus up to 200 ms polling is about 0.4 s for the screenshot-first order [I]. v1 does the IP lookup first: five live runs took 0.285 to 1.088 s from detection to stored, the two fastest while offline | Reachable by the design [I]; v1 had one sample over; the 50 end-to-end trials were not run |
+| NFR-02 to NFR-04 | Detection, delivery, throughput | Nothing | Not measurable yet |
+| NFR-05, NFR-06 (v2.0 targets) | Under 1% of a core; under 150 MB | 600 s of the v1 poll loop, armed and idle, without the tray (`python -m spikes.perf_idle --seconds 600`): 0.445% of one logical core, working set 34.3 MB. The full running app over the same time, **disarmed**: 0.82% (4.97 CPU s in 606 s), working set 43.3 MB before and 32.3 MB after, 140.1 MB peak since it started | Under both limits in what was measured. The full app while armed was not measured |
+| NFR-07 to NFR-10 | Disk, availability, offline, retention | Not measured | v2.0 |
+
+**Personal data in v1**
+
+| Flow | What the code does | Against section 4.4 |
+|---|---|---|
+| Screenshot | Written to `%TEMP%`, moved to `%APPDATA%\spy\pending\` as plain PNG, attached to the mail, deleted after send or cancel | No encryption |
+| Time, host name, public IP, location | Plain JSON beside the screenshot; same life | No encryption |
+| IP lookup | HTTPS request to ipinfo.io, made before the screenshot | Matches section 2.4; order is the known FR-13 gap |
+| Email | Verified TLS; host name in the subject; time, host name, IP and location in the body; one PNG | Matches; mailbox copies stay until deleted by hand |
+| Logs | No IP, location or address appeared in the traced run. The start line holds the config path, which contains the Windows user name. Size rotation only | No retention period. A mail server error that quotes the IP would be logged [I] |
+| `state.json`, `health.json` | Armed flag, last alert time; process ID, heartbeat, last send result | No personal content beyond timing |
+| Retention | Unsent alerts are kept until sent, at most 20 | No 7 or 30 day expiry |
+| Erase, notice | No `erase` command; only a tray icon | Both missing |
+| Corrupt queue entry | Renamed to `.bad` and its screenshot deleted (fixed 2026-11-29, `test_corrupt_entry_does_not_keep_its_screenshot`). The `.bad` file stays and can still hold the time, host name, public IP and location | The `.bad` file is kept without limit |
+| Storing the alert fails | The screenshot and the partly written queue files are deleted (fixed 2026-11-29, `test_failed_store_leaves_no_screenshot`) | A file can still stay in `%TEMP%` if the process is killed between capture and storing, or if writing the PNG itself fails [I] |
+
+Encryption, retention, erase and notice are v2.0 work (FR-24, FR-29, NFR-10, NFR-15). The check found two v1 defects that left screenshots on disk; both are fixed. The remaining gaps in those two rows are open.

@@ -50,6 +50,37 @@ def test_json_lines_with_extra_fields_and_redaction(log_file):
     assert entry["run_id"]
 
 
+def test_non_string_fields_are_redacted(log_file):
+    logging.getLogger("spy.test").info(
+        "x",
+        extra={
+            "to": ["someone@example.com"],
+            "error": ValueError("someone@example.com"),
+            "by_address": {"someone@example.com": 2},
+        },
+    )
+    [entry] = entries(log_file)
+    assert "someone@example.com" not in log_file.read_text(encoding="utf-8")
+    assert entry["to"] == ["<email>"]
+    assert entry["error"] == "<email>"
+    assert entry["by_address"] == {"<email>": 2}
+
+
+def test_logging_the_config_does_not_reveal_the_password(log_file, tmp_path):
+    marker = "dummy-" + "credential-value"
+    path = tmp_path / "config.toml"
+    path.write_text(
+        f'[email]\nsender = "a@example.com"\napp_password = "{marker}"\n', encoding="utf-8"
+    )
+    cfg = load_config(path)
+
+    logging.getLogger("spy.test").info("config %s", cfg, extra={"email": cfg.email})
+
+    assert cfg.email.app_password == marker
+    assert marker not in repr(cfg)
+    assert marker not in log_file.read_text(encoding="utf-8")
+
+
 def test_thread_crash_is_logged(log_file):
     def boom():
         raise RuntimeError("watcher died")

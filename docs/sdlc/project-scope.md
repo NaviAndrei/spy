@@ -4,7 +4,7 @@ Related: [Charter](project-charter.md) · [Requirements](requirements-srs.md) ·
 
 ## 1. Starting point (v1, in the repository today)
 
-Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue, JSON logs, heartbeat, tray and CLI [V]. The 44 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
+Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue, JSON logs, heartbeat, tray and CLI [V]. The 57 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
 
 **Live run, 2026-11-29** [V]: armed from the CLI under `pythonw`, real input was detected, a screenshot of 3840×1080 was captured and stored 1.1 s after detection (one sample, IP lookup included), and the mail server accepted the alert on the first attempt.
 
@@ -12,7 +12,11 @@ Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, scre
 
 **Confirmed by the owner, 2026-11-29:** the alert emails arrived in the mailbox, and the tray menu is present.
 
-**Not verified:** the tray menu's Arm, Disarm and Quit actions, log rotation. The startup shortcut was not present on 2026-11-29 [V].
+**Reported by the owner, 2026-11-29:** Arm, Disarm and Quit from the tray menu, and the startup shortcut check, were tested by hand and passed.
+
+**The device record does not corroborate that report** [V, checked 21:15 on 2026-11-29]: the log holds no tray-click or "spy stopped" line, the watcher started at 19:32 was still running, and neither a Startup folder nor the user's Run key held a spy entry. Repeat the test and confirm the log lines before relying on it for a release gate.
+
+**Not verified:** log rotation.
 
 ## 2. In scope
 

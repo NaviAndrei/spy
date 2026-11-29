@@ -180,6 +180,32 @@ def test_outbox_is_capped_and_skips_corrupt_entries(outbox):
     assert (outbox.directory / "broken.bad").is_file()
 
 
+def test_corrupt_entry_does_not_keep_its_screenshot(tmp_path, outbox):
+    shot = tmp_path / "shot.png"
+    shot.write_bytes(b"png")
+    alert = outbox.add(DETAILS, shot, now=1.0, not_before=1.0)
+    (outbox.directory / f"{alert.alert_id}.json").write_text("{", encoding="utf-8")
+
+    assert outbox.pending() == []
+    assert [p.name for p in outbox.directory.iterdir()] == [f"{alert.alert_id}.bad"]
+
+
+# Fails before and after the screenshot has reached the queue folder.
+@pytest.mark.parametrize("failing", ["spy.outbox.shutil.move", "spy.outbox.os.replace"])
+def test_failed_store_leaves_no_screenshot(tmp_path, outbox, monkeypatch, failing):
+    shot = tmp_path / "shot.png"
+    shot.write_bytes(b"png")
+
+    def disk_full(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(failing, disk_full)
+    with pytest.raises(OSError, match="disk full"):
+        outbox.add(DETAILS, shot, now=1.0, not_before=1.0)
+
+    assert [p for p in tmp_path.rglob("*") if p.is_file()] == []
+
+
 def test_a_failing_step_does_not_stop_the_watcher(monkeypatch, caplog):
     calls = []
 

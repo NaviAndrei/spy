@@ -217,16 +217,16 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 
 | FR | Story | Verification | Risks |
 |---|---|---|---|
-| FR-01 | US-01 | `test_arm_and_disarm_roundtrip`; tray: manual | R-05 |
+| FR-01 | US-01 | `test_arm_and_disarm_roundtrip`; tray: manual, reported passed 2026-11-29 ([not corroborated](project-scope.md#1-starting-point-v1-in-the-repository-today)) | R-05 |
 | FR-02 | US-01 | `test_run_starts_disarmed_even_if_left_armed` | R-07 |
 | FR-03 | US-01 | `test_input_during_arm_delay_is_ignored` | R-07 |
 | FR-04 | US-02 | `test_single_input_alerts_only_once`, `test_new_input_respects_cooldown`, `test_last_activity_survives_tick_wraparound` | R-05 |
 | FR-05 | US-02 | `test_each_alert_looks_up_the_location_again`, `test_build_message_with_screenshot`; real capture: manual | R-05 |
 | FR-06 | US-03 | `test_alert_waits_for_the_delay`, `test_disarm_during_delay_cancels_and_deletes` | R-07, R-01 |
 | FR-07 | US-02 | `test_send_alert_uses_gmail_smtp_with_starttls_and_login`, `test_server_certificate_is_verified_before_login` | R-09 |
-| FR-08 | US-04 | `test_failed_send_is_retried_with_backoff_even_after_disarm`, `test_held_alert_survives_a_restart`, `test_outbox_is_capped_and_skips_corrupt_entries` | R-16 |
+| FR-08 | US-04 | `test_failed_send_is_retried_with_backoff_even_after_disarm`, `test_held_alert_survives_a_restart`, `test_outbox_is_capped_and_skips_corrupt_entries`, `test_corrupt_entry_does_not_keep_its_screenshot`, `test_failed_store_leaves_no_screenshot` | R-16 |
 | FR-09 | US-05 | `test_heartbeat_roundtrip_and_stop`; command output: planned | R-05 |
-| FR-10 | US-06 | `test_json_lines_with_extra_fields_and_redaction`, `test_thread_crash_is_logged` | R-05 |
+| FR-10 | US-06 | `test_json_lines_with_extra_fields_and_redaction`, `test_non_string_fields_are_redacted`, `test_logging_the_config_does_not_reveal_the_password`, `test_thread_crash_is_logged` | R-05 |
 | FR-11, FR-12 | US-07 | Planned: second-instance, concurrent-disarm, unreadable-store | R-15 |
 | FR-13 | US-08 | Planned: slow-lookup ordering, hung-send | R-01 |
 | FR-14 | US-09 | Planned: encrypt round trip, migration, log scan | R-04 |

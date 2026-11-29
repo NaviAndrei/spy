@@ -35,6 +35,18 @@ def redact(text: str) -> str:
     return _EMAIL.sub("<email>", text)
 
 
+def _clean(value: object) -> object:
+    """Redact a logged field, including objects and containers that would
+    otherwise be turned into text only when the line is serialised."""
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    if isinstance(value, dict):
+        return {redact(str(key)): _clean(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_clean(item) for item in value]
+    return redact(str(value))
+
+
 class JsonFormatter(logging.Formatter):
     """One JSON object per line. Fields passed via `extra=` become keys."""
 
@@ -55,10 +67,10 @@ class JsonFormatter(logging.Formatter):
         }
         for key, value in vars(record).items():
             if key not in _STANDARD_ATTRS:
-                entry[key] = redact(value) if isinstance(value, str) else value
+                entry[key] = _clean(value)
         if record.exc_info:
             entry["exception"] = redact(self.formatException(record.exc_info))
-        return json.dumps(entry, default=str)
+        return json.dumps(entry)
 
 
 def setup_logging(log_path: Path | None = None) -> None:
