@@ -1,0 +1,4 @@
+# tomllib joined the standard library in Python 3.11. With no declared target
+# version, the import sorter would otherwise file it as third-party.
+[lint.isort]
+extra-standard-library = ["tomllib"]
