@@ -22,45 +22,26 @@ class AlertDetails:
 
 
 def gather_details() -> AlertDetails:
+    info = _lookup_ip()  # fresh per alert: the laptop may have moved networks
+    city = info.get("city")
+    country = info.get("country")
     return AlertDetails(
         timestamp=time.strftime("%Y-%m-%d %H:%M:%S %Z"),
         hostname=platform.node() or socket.gethostname(),
-        public_ip=_public_ip(),
-        location=_geolocation(),
+        public_ip=info.get("ip", "unavailable"),
+        location=f"{city}, {country}" if city and country else "unavailable",
     )
 
 
-def _ipinfo() -> dict:
-    resp = requests.get("https://ipinfo.io/json", timeout=4)
-    resp.raise_for_status()
-    return resp.json()
-
-
-_ipinfo_cache: dict | None = None
-
-
-def _get_ipinfo_cached() -> dict:
-    global _ipinfo_cache
-    if _ipinfo_cache is None:
-        try:
-            _ipinfo_cache = _ipinfo()
-        except (requests.RequestException, ValueError) as e:
-            log.warning("IP lookup failed: %s", type(e).__name__)
-            _ipinfo_cache = {}
-    return _ipinfo_cache
-
-
-def _public_ip() -> str:
-    return _get_ipinfo_cached().get("ip", "unavailable")
-
-
-def _geolocation() -> str:
-    info = _get_ipinfo_cached()
-    city = info.get("city")
-    country = info.get("country")
-    if city and country:
-        return f"{city}, {country}"
-    return "unavailable"
+def _lookup_ip() -> dict:
+    """IP details from ipinfo.io, or an empty dict if the lookup fails."""
+    try:
+        resp = requests.get("https://ipinfo.io/json", timeout=4)
+        resp.raise_for_status()
+        return resp.json()
+    except (requests.RequestException, ValueError) as e:
+        log.warning("IP lookup failed: %s", type(e).__name__)
+        return {}
 
 
 def take_screenshot(out_path: Path) -> Path | None:
