@@ -19,13 +19,13 @@ def test_valid_minimal_config(tmp_path):
         tmp_path,
         """
         [email]
-        sender = "a@gmail.com"
+        sender = "sender@example.com"
         app_password = "abcd efgh ijkl mnop"
         """,
     )
     cfg = load_config(path)
-    assert cfg.email.sender == "a@gmail.com"
-    assert cfg.email.recipient == "a@gmail.com"  # defaults to sender
+    assert cfg.email.sender == "sender@example.com"
+    assert cfg.email.recipient == "sender@example.com"  # defaults to sender
     assert cfg.detector.poll_interval_seconds == 0.2
     assert cfg.alert.cooldown_seconds == 60.0
 
@@ -35,13 +35,13 @@ def test_explicit_recipient_overrides_sender(tmp_path):
         tmp_path,
         """
         [email]
-        sender = "a@gmail.com"
+        sender = "sender@example.com"
         app_password = "abcd efgh ijkl mnop"
-        recipient = "andrei.ivan1208@gmail.com"
+        recipient = "user@example.com"
         """,
     )
     cfg = load_config(path)
-    assert cfg.email.recipient == "andrei.ivan1208@gmail.com"
+    assert cfg.email.recipient == "user@example.com"
 
 
 def test_placeholder_app_password_rejected(tmp_path):
@@ -49,7 +49,7 @@ def test_placeholder_app_password_rejected(tmp_path):
         tmp_path,
         """
         [email]
-        sender = "a@gmail.com"
+        sender = "sender@example.com"
         app_password = "xxxx xxxx xxxx xxxx"
         """,
     )
@@ -75,7 +75,7 @@ def test_custom_detector_and_alert_settings(tmp_path):
         tmp_path,
         """
         [email]
-        sender = "a@gmail.com"
+        sender = "sender@example.com"
         app_password = "abcd efgh ijkl mnop"
 
         [detector]

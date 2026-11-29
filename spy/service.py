@@ -52,9 +52,12 @@ class Watcher:
             if self._armed_since is None:
                 self._armed_since = now
                 log.info("Armed")
-            if self._held is None and self._has_new_activity(now, state.last_alert_ts):
-                if not state.in_cooldown(now, self.cfg.alert.cooldown_seconds):
-                    self._held = self._capture(now)
+            if (
+                self._held is None
+                and self._has_new_activity(now, state.last_alert_ts)
+                and not state.in_cooldown(now, self.cfg.alert.cooldown_seconds)
+            ):
+                self._held = self._capture(now)
             if self._held is not None and now >= self._held.next_attempt_ts:
                 self._held = None  # past the point of cancelling
                 self.store.record_alert(now)

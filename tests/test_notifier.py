@@ -1,5 +1,4 @@
 import ssl
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -19,13 +18,13 @@ def make_details() -> AlertDetails:
 
 
 def make_email_cfg() -> EmailConfig:
-    return EmailConfig(sender="a@gmail.com", app_password="secret", recipient="andrei.ivan1208@gmail.com")
+    return EmailConfig(sender="sender@example.com", app_password="secret", recipient="user@example.com")
 
 
 def test_build_message_no_screenshot():
     msg = build_message(make_email_cfg(), make_details(), None)
-    assert msg["To"] == "andrei.ivan1208@gmail.com"
-    assert msg["From"] == "a@gmail.com"
+    assert msg["To"] == "user@example.com"
+    assert msg["From"] == "sender@example.com"
     assert "ANDREI-LAPTOP" in msg["Subject"]
     body = msg.get_content()
     assert "1.2.3.4" in body
@@ -59,10 +58,10 @@ def test_send_alert_uses_gmail_smtp_with_starttls_and_login(mock_smtp_cls):
 
     mock_smtp_cls.assert_called_once_with("smtp.gmail.com", 587, timeout=15)
     mock_smtp.starttls.assert_called_once()
-    mock_smtp.login.assert_called_once_with("a@gmail.com", "secret")
+    mock_smtp.login.assert_called_once_with("sender@example.com", "secret")
     mock_smtp.send_message.assert_called_once()
     sent_msg = mock_smtp.send_message.call_args[0][0]
-    assert sent_msg["To"] == "andrei.ivan1208@gmail.com"
+    assert sent_msg["To"] == "user@example.com"
 
 
 @patch("spy.notifier.smtplib.SMTP")
@@ -72,7 +71,7 @@ def test_send_test_email(mock_smtp_cls):
 
     send_test_email(make_email_cfg())
 
-    mock_smtp.login.assert_called_once_with("a@gmail.com", "secret")
+    mock_smtp.login.assert_called_once_with("sender@example.com", "secret")
     sent_msg = mock_smtp.send_message.call_args[0][0]
     assert "test" in sent_msg["Subject"].lower()
 

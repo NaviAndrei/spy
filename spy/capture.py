@@ -56,7 +56,7 @@ def take_screenshot(out_path: Path) -> Path | None:
         return None
 
     try:
-        with mss.mss() as sct:
+        with mss.MSS() as sct:
             monitor = sct.monitors[0]  # 0 = full virtual screen, all monitors
             shot = sct.grab(monitor)
             out_path.parent.mkdir(parents=True, exist_ok=True)
