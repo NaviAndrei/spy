@@ -94,7 +94,7 @@ starts **disarmed** — you still arm it manually each time you step away.
 [email]
 sender = "you@gmail.com"
 app_password = "xxxx xxxx xxxx xxxx"   # Gmail App Password
-recipient = "andrei.ivan1208@gmail.com"
+recipient = "alerts@example.com"
 
 [detector]
 poll_interval_seconds = 0.2   # how often to check for new input
