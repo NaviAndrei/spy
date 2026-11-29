@@ -7,14 +7,14 @@ screenshot of what's on screen.
 
 ## How it works
 
-- **`spy run`** starts the background watcher and a system tray icon
-  (right red dot). It starts **disarmed** — using your laptop normally does
+- **`python -m spy run`** starts the background watcher and a system tray icon
+  (a red dot). It starts **disarmed** — using your laptop normally does
   nothing.
-- Click **Arm** in the tray (or run `spy arm`) before you walk away.
+- Click **Arm** in the tray (or run `python -m spy arm`) before you walk away.
 - Any keyboard/mouse input after that moment sends **one alert email**, then
   a **60-second cooldown** (configurable) before another alert can fire, so
   your inbox isn't flooded while the intruder keeps typing.
-- When you're back, click **Disarm** (or run `spy disarm`).
+- When you're back, click **Disarm** (or run `python -m spy disarm`).
 
 ### What it can't see (by OS design, not a bug)
 
@@ -45,8 +45,7 @@ alert if touched" is built for.
    Edit `%APPDATA%\spy\config.toml`:
    - `email.sender` — the Gmail address the App Password belongs to.
    - `email.app_password` — the 16-character App Password (spaces are fine).
-   - `email.recipient` — defaults to `andrei.ivan1208@gmail.com`; change if
-     needed.
+   - `email.recipient` — where alerts go; defaults to `sender` if left blank.
 5. **Verify email works**:
    ```
    python -m spy test-email
@@ -73,11 +72,11 @@ starts **disarmed** — you still arm it manually each time you step away.
 
 | Command              | Effect                                            |
 |-----------------------|---------------------------------------------------|
-| `spy run`             | Start the watcher + tray icon (blocks)             |
-| `spy arm`             | Arm — next activity triggers an alert              |
-| `spy disarm`          | Disarm — stop alerting                             |
-| `spy status`          | Show watcher health, armed state, last alert       |
-| `spy test-email`      | Send a one-off test email to verify SMTP config    |
+| `python -m spy run`             | Start the watcher + tray icon (blocks)             |
+| `python -m spy arm`             | Arm — next activity triggers an alert              |
+| `python -m spy disarm`          | Disarm — stop alerting                             |
+| `python -m spy status`          | Show watcher health, armed state, last alert       |
+| `python -m spy test-email`      | Send a one-off test email to verify SMTP config    |
 
 ## Configuration reference (`config.toml`)
 
@@ -102,7 +101,7 @@ level = "INFO"                # DEBUG, INFO, WARNING or ERROR
 
 ## Logs and health
 
-`spy run` writes `%APPDATA%\spy\logs\spy.log`, one JSON object per line,
+`python -m spy run` writes `%APPDATA%\spy\logs\spy.log`, one JSON object per line,
 rotated at 1 MB with 5 old files kept. Each line carries a `run_id`, and each
 alert an `alert_id`. Crashes are logged there too, which matters under
 `pythonw` where there is no console. Passwords are never logged, email

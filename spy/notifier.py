@@ -31,7 +31,7 @@ def build_message(
         f"Location:  {details.location} (approximate, via IP)",
     ]
     if screenshot_path is None:
-        body_lines += ["", "(screenshot capture failed -- see attached logs, if any)"]
+        body_lines += ["", "(screenshot capture failed)"]
     msg.set_content("\n".join(body_lines))
 
     if screenshot_path is not None and screenshot_path.is_file():

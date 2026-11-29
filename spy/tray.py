@@ -7,7 +7,6 @@ pystray requires on some platforms).
 from __future__ import annotations
 
 import logging
-import threading
 
 from spy.state import StateStore
 
@@ -59,17 +58,3 @@ def run_tray(store: StateStore) -> None:
 
     icon = pystray.Icon("spy", _make_icon_image(), "spy", menu)
     icon.run()
-
-
-def run_tray_in_background_thread(store: StateStore) -> threading.Thread | None:
-    """Best-effort: start the tray on a thread. Returns None (and logs) if
-    pystray isn't available, so `spy run` still works headless."""
-    try:
-        import pystray  # noqa: F401
-    except ImportError:
-        log.warning("pystray not installed; running headless (CLI-only, no tray icon)")
-        return None
-
-    t = threading.Thread(target=run_tray, args=(store,), daemon=True)
-    t.start()
-    return t
