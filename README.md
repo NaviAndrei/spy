@@ -11,7 +11,17 @@ screenshot of what's on screen.
   (a red dot). It starts **disarmed** — using your laptop normally does
   nothing.
 - Click **Arm** in the tray (or run `python -m spy arm`) before you walk away.
-- Any keyboard/mouse input after that moment sends **one alert email**, then
+- Input in the first **10 seconds** after arming is ignored, so you can step
+  away.
+- Later input is captured at once and emailed **10 seconds** afterwards, unless
+  you disarm first. Disarming needs no password, so an intruder who notices
+  the tray icon in time can cancel it too. Set `alert_delay_seconds = 0` to
+  send immediately.
+- If sending fails (for example offline), the alert and its screenshot stay
+  in `%APPDATA%\spy\pending\` and are retried after 30 seconds, doubling up
+  to 10 minutes, even after a disarm or restart. At most 20 are kept. An
+  alert still waiting when you quit is sent at the next start.
+- Each input sends **one alert email**, then
   a **60-second cooldown** (configurable) before another alert can fire, so
   your inbox isn't flooded while the intruder keeps typing.
 - When you're back, click **Disarm** (or run `python -m spy disarm`).
@@ -91,6 +101,8 @@ poll_interval_seconds = 0.2   # how often to check for new input
 
 [alert]
 cooldown_seconds = 60         # min seconds between two alert emails
+arm_delay_seconds = 10        # ignore input right after arming
+alert_delay_seconds = 10      # time to disarm before the email goes out
 
 [logging]
 level = "INFO"                # DEBUG, INFO, WARNING or ERROR

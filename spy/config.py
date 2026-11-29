@@ -27,6 +27,8 @@ class DetectorConfig:
 @dataclass(frozen=True)
 class AlertConfig:
     cooldown_seconds: float = 60.0
+    arm_delay_seconds: float = 10.0
+    alert_delay_seconds: float = 10.0
 
 
 @dataclass(frozen=True)
@@ -105,12 +107,21 @@ def load_config(path: Path | None = None) -> Config:
             f"config.toml: [logging].level must be DEBUG, INFO, WARNING or ERROR in {found}"
         )
 
+    arm_delay = float(alert_raw.get("arm_delay_seconds", 10.0))
+    alert_delay = float(alert_raw.get("alert_delay_seconds", 10.0))
+    if arm_delay < 0 or alert_delay < 0:
+        raise ConfigError(f"config.toml: [alert] delays cannot be negative in {found}")
+
     return Config(
         email=EmailConfig(sender=sender, app_password=app_password, recipient=recipient),
         detector=DetectorConfig(
             poll_interval_seconds=float(detector_raw.get("poll_interval_seconds", 0.2))
         ),
-        alert=AlertConfig(cooldown_seconds=float(alert_raw.get("cooldown_seconds", 60.0))),
+        alert=AlertConfig(
+            cooldown_seconds=float(alert_raw.get("cooldown_seconds", 60.0)),
+            arm_delay_seconds=arm_delay,
+            alert_delay_seconds=alert_delay,
+        ),
         path=found,
         logging=LoggingConfig(level=level),
     )

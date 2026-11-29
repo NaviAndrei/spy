@@ -22,6 +22,7 @@ from spy.detector import get_default_detector
 from spy.health import HealthReporter, default_health_path, read_health
 from spy.logging_setup import default_log_path, set_level, setup_logging
 from spy.notifier import send_test_email
+from spy.outbox import Outbox, default_outbox_path
 from spy.service import run_forever
 from spy.state import StateStore, default_state_path
 
@@ -60,6 +61,7 @@ def cmd_status(_args: argparse.Namespace) -> int:
             print(f"last send: {'ok' if health.last_send_ok else 'FAILED'}")
     else:
         print("watcher: NOT running")
+    print(f"pending alerts: {Outbox(default_outbox_path()).count()}")
     print(f"log file: {default_log_path()}")
     return 0
 
@@ -93,6 +95,8 @@ def cmd_run(_args: argparse.Namespace) -> int:
             "config_path": str(cfg.path),
             "poll_interval_seconds": cfg.detector.poll_interval_seconds,
             "cooldown_seconds": cfg.alert.cooldown_seconds,
+            "arm_delay_seconds": cfg.alert.arm_delay_seconds,
+            "alert_delay_seconds": cfg.alert.alert_delay_seconds,
         },
     )
 
@@ -104,7 +108,10 @@ def cmd_run(_args: argparse.Namespace) -> int:
     # Poll loop runs on a background thread; tray (if available) owns the
     # main thread, since some tray backends require that.
     poll_thread = threading.Thread(
-        target=run_forever, args=(detector, store, cfg, health), name="watcher", daemon=True
+        target=run_forever,
+        args=(detector, store, cfg, Outbox(default_outbox_path()), health),
+        name="watcher",
+        daemon=True,
     )
     poll_thread.start()
 

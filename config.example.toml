@@ -19,6 +19,11 @@ poll_interval_seconds = 0.2
 [alert]
 # Minimum seconds between two alert emails, even if activity continues.
 cooldown_seconds = 60
+# Input in this many seconds after arming is ignored.
+arm_delay_seconds = 10
+# Wait this long before emailing; disarming in time cancels the alert.
+# 0 sends at once.
+alert_delay_seconds = 10
 
 [logging]
 # DEBUG, INFO, WARNING or ERROR. Logs go to %APPDATA%\spy\logs\spy.log

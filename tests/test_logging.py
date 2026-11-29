@@ -6,9 +6,12 @@ import threading
 import pytest
 
 from spy import service
+from spy.capture import AlertDetails
 from spy.config import ConfigError, load_config
 from spy.health import STALE_AFTER_SECONDS, HealthReporter, read_health
 from spy.logging_setup import setup_logging
+from spy.outbox import Outbox
+from spy.state import StateStore
 
 
 @pytest.fixture
@@ -60,20 +63,21 @@ def test_thread_crash_is_logged(log_file):
     assert "watcher died" in entry["exception"]
 
 
-def test_failed_send_is_logged_without_leaking_addresses(log_file, monkeypatch):
+def test_failed_send_is_logged_without_leaking_addresses(log_file, tmp_path, monkeypatch):
     def refuse(*_args):
         raise OSError("refused someone@example.com")
 
-    monkeypatch.setattr(service, "gather_details", lambda: None)
-    monkeypatch.setattr(service, "take_screenshot", lambda path: None)
     monkeypatch.setattr(service, "send_alert", refuse)
+    outbox = Outbox(tmp_path / "pending")
+    alert = outbox.add(AlertDetails("t", "h", "ip", "loc"), None, now=1.0, not_before=1.0)
     cfg = type("Cfg", (), {"email": None})()
+    store = StateStore(tmp_path / "state.json")
 
-    assert service._fire_alert(cfg, 1000.0) is False
+    service.Watcher(None, store, cfg, outbox).step(1000.0)
 
-    first, failure = entries(log_file)
+    [failure] = entries(log_file)
     assert failure["level"] == "ERROR"
-    assert failure["alert_id"] == first["alert_id"]
+    assert failure["alert_id"] == alert.alert_id
     assert "someone@example.com" not in log_file.read_text(encoding="utf-8")
 
 
