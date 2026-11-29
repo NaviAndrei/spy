@@ -26,8 +26,10 @@ class WindowsIdleDetector:
     def __init__(self):
         self._user32 = ctypes.windll.user32
         self._kernel32 = ctypes.windll.kernel32
-        # Anchor mapping between GetTickCount() (ms since boot) and wall-clock
-        # time, so we can convert dwTime (also ms since boot) to epoch seconds.
+        # ctypes assumes a 32-bit signed return unless told otherwise.
+        self._kernel32.GetTickCount64.restype = ctypes.c_ulonglong
+        # Anchor mapping between GetTickCount64() (ms since boot) and wall-clock
+        # time, so tick values can be converted to epoch seconds.
         self._boot_epoch = time.time() - (self._kernel32.GetTickCount64() / 1000.0)
 
     def last_activity_ts(self) -> float:
@@ -38,4 +40,8 @@ class WindowsIdleDetector:
             # better to occasionally over-trigger than to silently detect
             # nothing at all.
             return time.time()
-        return self._boot_epoch + (info.dwTime / 1000.0)
+        # dwTime is only 32 bits and wraps every ~49.7 days. Take its age
+        # modulo 2**32 and subtract that from the 64-bit tick count.
+        now_ticks = self._kernel32.GetTickCount64()
+        age = (now_ticks - info.dwTime) & 0xFFFFFFFF
+        return self._boot_epoch + ((now_ticks - age) / 1000.0)
