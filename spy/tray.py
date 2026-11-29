@@ -35,13 +35,16 @@ def run_tray(store: StateStore) -> None:
 
     def on_arm(icon, item):
         store.arm()
+        log.info("Arm clicked in tray")
         icon.update_menu()
 
     def on_disarm(icon, item):
         store.disarm()
+        log.info("Disarm clicked in tray")
         icon.update_menu()
 
     def on_quit(icon, item):
+        log.info("Quit clicked in tray")
         icon.stop()
 
     def status_text(item):

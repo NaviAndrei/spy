@@ -30,11 +30,17 @@ class AlertConfig:
 
 
 @dataclass(frozen=True)
+class LoggingConfig:
+    level: str = "INFO"
+
+
+@dataclass(frozen=True)
 class Config:
     email: EmailConfig
     detector: DetectorConfig
     alert: AlertConfig
     path: Path
+    logging: LoggingConfig = LoggingConfig()
 
 
 def app_data_dir() -> Path:
@@ -93,6 +99,12 @@ def load_config(path: Path | None = None) -> Config:
     detector_raw = raw.get("detector", {})
     alert_raw = raw.get("alert", {})
 
+    level = str(raw.get("logging", {}).get("level", "INFO")).upper()
+    if level not in ("DEBUG", "INFO", "WARNING", "ERROR"):
+        raise ConfigError(
+            f"config.toml: [logging].level must be DEBUG, INFO, WARNING or ERROR in {found}"
+        )
+
     return Config(
         email=EmailConfig(sender=sender, app_password=app_password, recipient=recipient),
         detector=DetectorConfig(
@@ -100,6 +112,7 @@ def load_config(path: Path | None = None) -> Config:
         ),
         alert=AlertConfig(cooldown_seconds=float(alert_raw.get("cooldown_seconds", 60.0))),
         path=found,
+        logging=LoggingConfig(level=level),
     )
 
 

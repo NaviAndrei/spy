@@ -19,3 +19,7 @@ poll_interval_seconds = 0.2
 [alert]
 # Minimum seconds between two alert emails, even if activity continues.
 cooldown_seconds = 60
+
+[logging]
+# DEBUG, INFO, WARNING or ERROR. Logs go to %APPDATA%\spy\logs\spy.log
+level = "INFO"

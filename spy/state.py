@@ -8,11 +8,14 @@ half-written file.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import tempfile
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
+
+log = logging.getLogger("spy.state")
 
 
 @dataclass
@@ -32,14 +35,19 @@ class StateStore:
 
     def __init__(self, path: Path):
         self.path = path
+        self._read_failed = False
 
     def load(self) -> State:
         if not self.path.is_file():
             return State()
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
+        except (json.JSONDecodeError, OSError) as e:
+            if not self._read_failed:  # once, not on every poll
+                log.warning("Cannot read state file, treating as disarmed: %s", e)
+            self._read_failed = True
             return State()
+        self._read_failed = False
         return State(
             armed=bool(data.get("armed", False)),
             last_alert_ts=float(data.get("last_alert_ts", 0.0)),

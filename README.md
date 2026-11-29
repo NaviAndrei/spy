@@ -76,7 +76,7 @@ starts **disarmed** — you still arm it manually each time you step away.
 | `spy run`             | Start the watcher + tray icon (blocks)             |
 | `spy arm`             | Arm — next activity triggers an alert              |
 | `spy disarm`          | Disarm — stop alerting                             |
-| `spy status`          | Show armed/disarmed and last alert time            |
+| `spy status`          | Show watcher health, armed state, last alert       |
 | `spy test-email`      | Send a one-off test email to verify SMTP config    |
 
 ## Configuration reference (`config.toml`)
@@ -92,10 +92,30 @@ poll_interval_seconds = 0.2   # how often to check for new input
 
 [alert]
 cooldown_seconds = 60         # min seconds between two alert emails
+
+[logging]
+level = "INFO"                # DEBUG, INFO, WARNING or ERROR
 ```
 
 `config.toml` is git-ignored — never commit your real App Password. Only
 `config.example.toml` (with placeholders) is tracked.
+
+## Logs and health
+
+`spy run` writes `%APPDATA%\spy\logs\spy.log`, one JSON object per line,
+rotated at 1 MB with 5 old files kept. Each line carries a `run_id`, and each
+alert an `alert_id`. Crashes are logged there too, which matters under
+`pythonw` where there is no console. Passwords are never logged, email
+addresses are masked, and the public IP and screenshots are left out. Error
+tracebacks can contain local file paths, including your Windows user name.
+
+```powershell
+Get-Content "$env:APPDATA\spy\logs\spy.log" -Tail 20
+```
+
+`python -m spy status` shows whether the watcher is running (it writes a
+heartbeat to `health.json`) and whether the last alert email was sent. The
+other commands don't write to the log.
 
 ## Development / running the tests
 

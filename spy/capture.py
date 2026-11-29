@@ -1,6 +1,7 @@
 """Screenshot capture and system/location details gathered at trigger time."""
 from __future__ import annotations
 
+import logging
 import platform
 import socket
 import time
@@ -8,6 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import requests
+
+log = logging.getLogger("spy.capture")
 
 
 @dataclass(frozen=True)
@@ -41,7 +44,8 @@ def _get_ipinfo_cached() -> dict:
     if _ipinfo_cache is None:
         try:
             _ipinfo_cache = _ipinfo()
-        except (requests.RequestException, ValueError):
+        except (requests.RequestException, ValueError) as e:
+            log.warning("IP lookup failed: %s", type(e).__name__)
             _ipinfo_cache = {}
     return _ipinfo_cache
 
@@ -67,6 +71,7 @@ def take_screenshot(out_path: Path) -> Path | None:
         import mss
         import mss.tools
     except ImportError:
+        log.warning("Screenshot skipped: mss is not installed")
         return None
 
     try:
@@ -77,4 +82,5 @@ def take_screenshot(out_path: Path) -> Path | None:
             mss.tools.to_png(shot.rgb, shot.size, output=str(out_path))
         return out_path
     except Exception:
+        log.warning("Screenshot capture failed", exc_info=True)
         return None
