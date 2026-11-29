@@ -10,7 +10,7 @@ sender = "you@gmail.com"
 app_password = "xxxx xxxx xxxx xxxx"
 
 # Address to send the alert TO. Defaults to `sender` if left blank.
-recipient = "alerts@example.com"
+recipient = ""
 
 [detector]
 # How often (seconds) to poll for keyboard/mouse activity while armed.
