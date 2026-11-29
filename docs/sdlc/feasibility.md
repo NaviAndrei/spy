@@ -11,7 +11,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | Technical | Conditional go | v1 exists and its tests pass [V]. Some device logs are readable without admin [V]. Session and device notifications are unproven here | Spikes S1 to S4 succeed or their fallbacks are adopted |
 | Economic | Go | No required cash cost; CI fits the free allowance [I] | The effort estimate stays acceptable to the owner |
 | Legal | Conditional go | Captures can contain other people's personal data. The GDPR household exemption is read narrowly. The best-known case, CJEU C-212/13, concerned a camera filming public space, so it does not decide this one [I] | Design as if GDPR applies: own devices only, visible notice, short retention, erase on request |
-| Operational | Conditional go | Single maintainer; one live armed run passed on 2026-11-29, offline retry untested; autostart currently absent [V] | The M1 release gate passes before v2.0 starts |
+| Operational | Conditional go | Single maintainer; live armed and offline-retry runs passed on 2026-11-29; autostart currently absent [V] | The M1 release gate passes before v2.0 starts |
 
 This is an engineering assessment, not legal advice. NIS2 is expected not to apply to a private person's own tool [I].
 

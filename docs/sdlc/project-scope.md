@@ -6,7 +6,11 @@ Related: [Charter](project-charter.md) · [Requirements](requirements-srs.md) ·
 
 Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue, JSON logs, heartbeat, tray and CLI [V]. The 44 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
 
-**Live run, 2026-11-29** [V]: armed from the CLI under `pythonw`, real input was detected, a screenshot of 3840×1080 was captured and stored 1.1 s after detection (one sample, IP lookup included), and the mail server accepted the alert on the first attempt. **Not verified:** the tray icon and its menu, arrival in the inbox, offline retry, log rotation. The startup shortcut was not present on 2026-11-29 [V].
+**Live run, 2026-11-29** [V]: armed from the CLI under `pythonw`, real input was detected, a screenshot of 3840×1080 was captured and stored 1.1 s after detection (one sample, IP lookup included), and the mail server accepted the alert on the first attempt.
+
+**Offline run, 2026-11-29** [V]: with no network, input was detected, the IP lookup failed and the screenshot was still stored. Two send attempts failed 30 s apart, the alert stayed queued, and the third attempt, 60 s later with the network back, was accepted. A second alert raised during the outage was cancelled by disarming within its delay. The location is looked up only at capture, so an alert captured offline carries none [I].
+
+**Not verified:** the tray icon and its menu, arrival in the inbox, log rotation. The startup shortcut was not present on 2026-11-29 [V].
 
 ## 2. In scope
 
