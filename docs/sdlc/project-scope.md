@@ -1,0 +1,74 @@
+# spy HIDS: Scope
+
+Related: [Charter](project-charter.md) · [Requirements](requirements-srs.md) · [Design](system-design-sdd.md)
+
+## 1. Starting point (v1, in the repository today)
+
+Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue, JSON logs, heartbeat, tray and CLI [V]. The 44 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
+
+**Not verified:** a real armed run (tray, input detection, screenshot, alert email, offline retry, log rotation). The startup shortcut was not present on 2026-11-29 [V].
+
+## 2. In scope
+
+| Release | Content |
+|---|---|
+| v1.1 | Single instance, safe state handling, screenshot-first capture, encrypted credential, autostart check, CI and scans |
+| v2.0 | Local SQLite store; session, device and (optional) process sensors; rule engine; evidence chain; encrypted evidence; tamper notices; email cap; retention, erase and export |
+| v2.1 | On-demand review screen on the same laptop, bound to loopback |
+
+## 3. Out of scope
+
+| Item | Reason |
+|---|---|
+| Input or screen capture on the lock screen or secure desktop | Operating system boundary |
+| Network intrusion detection, packet capture | Different product |
+| Central server, cloud backend, fleet management, multiple users | Own devices only, $0 |
+| Admin-level or kernel components (drivers, Sysmon, ETW sessions) | Constraint C-01 |
+| Failed-logon detection from the Security log | Access denied to the normal user [V], see OD-5 |
+| Blocking or responding (locking, killing processes) | Detection only |
+| Webcam, audio, keystroke content | Privacy; only input *timing* is read |
+| LLM-based triage | See [charter section 3](project-charter.md#3-differentiators) |
+| Work or employer-managed devices, other people's devices | Legal exposure |
+| macOS and Linux as supported targets | The portable detector stays a development aid |
+
+## 4. System boundary
+
+```mermaid
+flowchart LR
+  subgraph Laptop["Owner's Windows 11 laptop, normal user session"]
+    OS["Windows APIs: input time, session and device notices, process list"]
+    Agent["spy agent"]
+    Data[("APPDATA spy folder: config, database, evidence, logs")]
+    UI["Tray, CLI, local review page"]
+  end
+  Mail["Gmail SMTP"]
+  Geo["ipinfo.io"]
+  Inbox["Owner's mailbox"]
+  OS --> Agent
+  Agent <--> Data
+  UI <--> Agent
+  Agent -->|alert over TLS| Mail
+  Mail --> Inbox
+  Agent -->|IP lookup over HTTPS| Geo
+```
+
+Inside the boundary: the agent, its files, tray, CLI and review page. Outside: Windows itself, Gmail, ipinfo.io and the network.
+
+## 5. Assumptions
+
+| ID | Assumption | Label |
+|---|---|---|
+| A-01 | Windows 11, Python 3.11 or later (3.12.10 on the target laptop) | [V] |
+| A-02 | The agent runs without elevation (the checks below ran at medium integrity) | [V] |
+| A-03 | The Security event log is denied to the normal user | [V] |
+| A-04 | `Microsoft-Windows-Kernel-PnP/Configuration` and `System` logs can be queried without elevation | [V] |
+| A-05 | `DriverFrameworks-UserMode/Operational` is disabled on the target laptop, so it cannot be relied on | [V] |
+| A-06 | Session lock and unlock notifications can be received without admin rights | [I] documented API with no stated requirement; spike S1 |
+| A-07 | Device arrival notifications can be received without admin rights | [U] spike S2 |
+| A-08 | The owner uses a password-protected account and locks the screen when away | [U] |
+| A-09 | A network is usually available within 7 days of an incident | [U] |
+| A-10 | One to three laptops, each running independently | [U] |
+
+## 6. Dependencies
+
+A Gmail account with 2-Step Verification and an app password; ipinfo.io (failure tolerated); a GitHub Free private repository; the Python packages in `requirements.txt`.
