@@ -529,7 +529,7 @@ All are **Proposed** until the exit gate is signed. Date 2026-11-29.
 | 009 Review UI | The owner wants to browse incidents | Loopback API and static page, on demand | Adds the only listening socket; `http.server` is not hardened for exposure. Fall back to a Tkinter window if NFR-12 checks cannot be met |
 | 010 LLM triage | Untrusted text, no demonstrated value | Not included | Manual triage |
 | 011 Retention | Minimise personal data | 7 days evidence, 30 days records | Old matters need `export` first (OD-2) |
-| 012 Delivery gates | No server-side enforcement at $0 | Direct to main with pre-push gates and CI | Gates can be skipped; pending OD-1 |
+| 012 Delivery gates | No server-side enforcement at $0 | Direct to main with pre-push gates and CI | Gates can be skipped; accepted in OD-1 |
 | 013 Distribution | Unsigned binaries are often flagged [U] | Run from source; no packaged build | Python required on each laptop |
 
 ## 6. Exit gate: architecture and security review before coding

@@ -69,7 +69,7 @@ Dates assume about 6 hours a week [U]. Effort is in [budget](budget.md#3-enginee
 - [ ] [Feasibility](feasibility.md) decision accepted
 - [ ] [Scope](project-scope.md) and [budget](budget.md) accepted
 - [ ] Every High risk has a mitigation or an explicit acceptance
-- [ ] Open decisions in section 8 answered
+- [x] Open decisions in section 8 answered
 - [ ] Sponsor sign-off: name ______ date ______
 
 **Gate per release**
@@ -97,7 +97,7 @@ A ticket enters a sprint only when all are true:
 - Review within 24 hours of the change being ready.
 - Self-review checklist plus an automated (AI or scanner) second pass.
 - Conventional commits; releases tagged from a green commit.
-- **Unresolved:** pull requests versus direct-to-main, see OD-1.
+- Work goes directly to `main`, without pull requests (OD-1).
 
 ### 7.3 Architecture Decision Records
 Any choice that is costly to reverse (storage, process model, privilege level, external service, new runtime dependency, data retention) gets an ADR before code. ADRs live in [SDD section 5](system-design-sdd.md#5-architecture-decision-records) until there are more than about 15, then move to `docs/adr/`.
@@ -116,20 +116,22 @@ Any choice that is costly to reverse (storage, process model, privilege level, e
 | CI gates | pytest (Linux and Windows), lint |
 | SAST, secrets, supply chain | Bandit, gitleaks, pip-audit, Dependabot alerts |
 | DAST | ZAP baseline against the local API, from v2.1 only |
-| Where the gates run | On every push today; on every pull request too if OD-1 option (b) is chosen |
+| Where the gates run | On every push (OD-1) |
 | Threat modeling | Done at design, [SDD section 4](system-design-sdd.md#4-threat-model); revisited when a boundary changes |
 
 GitHub Free does not include branch protection or paid code security features for a private repository [V]. The gates therefore cannot block a push on the server. Enforcement is a local pre-push hook plus the release gate in section 6.
 
-## 8. Open decisions needing sponsor sign-off
+## 8. Sponsor decisions
 
-| ID | Decision | Options | Recommendation |
+The sponsor accepted every recommendation on 2026-11-29. A decision can be reopened until the M0 sign-off.
+
+| ID | Question | Options | Decision (2026-11-29) |
 |---|---|---|---|
-| OD-1 | The PR review rule conflicts with the owner's standing "work on main, no branches" rule | (a) keep direct-to-main with pre-push gates, CI and a 24 h self-review; (b) allow short-lived branches and PRs for this repository | (a). It keeps the standing rule, and gives weaker change-management evidence [I] |
-| OD-2 | Evidence retention on the device | 3, 7 or 30 days | 7 days (3 days would also shorten the offline window in NFR-09) |
-| OD-3 | Notice when an alert is cancelled by disarm (changes v1 behaviour) | On or off by default | On, text only, no screenshot |
-| OD-4 | Require a secret to disarm | None, passphrase, Windows credential prompt | Defer; decide after the v2.0 trial |
-| OD-5 | Failed-logon detection needs Security log rights [V] | Leave out, or add the account to Event Log Readers (needs admin; whether that is sufficient is [U]) | Leave out of v2.0 |
-| OD-6 | Email credential | Keep the Gmail app password, or move to OAuth | Keep, behind a replaceable notifier |
-| OD-7 | Paid scanning is unavailable on a private repository | Stay private with free scanners, or make public (needs a licence and a history review) | Stay private |
-| OD-8 | A personal email address appears as the example recipient in `README.md` and `config.example.toml` [V] | Replace with a placeholder, or leave | Replace, especially before any publication |
+| OD-1 | The PR review rule conflicts with the owner's standing "work on main, no branches" rule | (a) keep direct-to-main with pre-push gates, CI and a 24 h self-review; (b) allow short-lived branches and PRs for this repository | **(a)**. It keeps the standing rule, and gives weaker change-management evidence [I] |
+| OD-2 | Evidence retention on the device | 3, 7 or 30 days | **7 days** (3 days would also have shortened the offline window in NFR-09) |
+| OD-3 | Notice when an alert is cancelled by disarm (changes v1 behaviour) | On or off by default | **On**, text only, no screenshot |
+| OD-4 | Require a secret to disarm | None, passphrase, Windows credential prompt | **Deferred** until after the v2.0 trial |
+| OD-5 | Failed-logon detection needs Security log rights [V] | Leave out, or add the account to Event Log Readers (needs admin; whether that is sufficient is [U]) | **Leave out** of v2.0 |
+| OD-6 | Email credential | Keep the Gmail app password, or move to OAuth | **Keep** the app password, behind a replaceable notifier |
+| OD-7 | Paid scanning is unavailable on a private repository | Stay private with free scanners, or make public (needs a licence and a history review) | **Stay private** |
+| OD-8 | A personal email address appears as the example recipient in `README.md` and `config.example.toml` [V] | Replace with a placeholder, or leave | **Replaced** in both files. Tests and git history still contain it |

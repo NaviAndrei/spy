@@ -7,7 +7,7 @@ Likelihood (L) and impact (I) are judgment scores from 1 to 5. Score = L × I. *
 | Rank | ID | Type | Risk | L | I | Score | Mitigation | Release | Links |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | R-01 | Security | A person at the unlocked laptop disarms, quits or kills the agent | 4 | 4 | 16 | Screenshot first; short send delay; notices on cancel, disarm and unclean stop; lock the screen when away | v1.1, v2.0 | T-01, T-02, FR-13, FR-22 |
-| 2 | R-05 | Technical | The alert path fails silently when needed: no live armed test, autostart missing | 3 | 5 | 15 | Live test at M1 and at every release; `status` reports autostart; monthly test email | v1.1 | T-13, FR-15 |
+| 2 | R-05 | Technical | The alert path fails silently when needed: offline retry untested on the device, autostart missing | 3 | 5 | 15 | Live test at M1 and at every release; `status` reports autostart; monthly test email | v1.1 | T-13, FR-15 |
 | 3 | R-06 | Schedule, compliance | One person writes, reviews and approves | 5 | 3 | 15 | Checklist, scanners, self-review within 24 h, ADRs, tagged releases. Residual risk accepted | all | OD-1 |
 | 4 | R-02 | Compliance | A screenshot or location of another person is handled unlawfully | 3 | 4 | 12 | Own devices only, visible notice, retention limit, erase command, no keystroke content | v1.1, v2.0 | T-12, NFR-10, NFR-15 |
 | 5 | R-03 | Security | Evidence on the device is read, altered or deleted | 3 | 4 | 12 | Off-device copy by email, encryption at rest, hash chain | v2.0 | T-03, T-04, FR-21 |

@@ -6,7 +6,7 @@ Related: [Charter](project-charter.md) · [Requirements](requirements-srs.md) ·
 
 Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue, JSON logs, heartbeat, tray and CLI [V]. The 44 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
 
-**Not verified:** a real armed run (tray, input detection, screenshot, alert email, offline retry, log rotation). The startup shortcut was not present on 2026-11-29 [V].
+**Live run, 2026-11-29** [V]: armed from the CLI under `pythonw`, real input was detected, a screenshot of 3840×1080 was captured and stored 1.1 s after detection (one sample, IP lookup included), and the mail server accepted the alert on the first attempt. **Not verified:** the tray icon and its menu, arrival in the inbox, offline retry, log rotation. The startup shortcut was not present on 2026-11-29 [V].
 
 ## 2. In scope
 
