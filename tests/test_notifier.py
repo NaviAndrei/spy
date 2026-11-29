@@ -1,5 +1,8 @@
+import ssl
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from spy.capture import AlertDetails
 from spy.config import EmailConfig
@@ -72,3 +75,22 @@ def test_send_test_email(mock_smtp_cls):
     mock_smtp.login.assert_called_once_with("a@gmail.com", "secret")
     sent_msg = mock_smtp.send_message.call_args[0][0]
     assert "test" in sent_msg["Subject"].lower()
+
+
+@pytest.mark.parametrize(
+    "send",
+    [lambda cfg: send_alert(cfg, make_details(), None), send_test_email],
+    ids=["alert", "test-email"],
+)
+@patch("spy.notifier.smtplib.SMTP")
+def test_server_certificate_is_verified_before_login(mock_smtp_cls, send):
+    mock_smtp = MagicMock()
+    mock_smtp_cls.return_value.__enter__.return_value = mock_smtp
+
+    send(make_email_cfg())
+
+    calls = [name for name, _args, _kwargs in mock_smtp.method_calls]
+    assert calls.index("starttls") < calls.index("login")
+    context = mock_smtp.starttls.call_args.kwargs["context"]
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname

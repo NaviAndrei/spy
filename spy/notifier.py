@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import smtplib
+import ssl
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -50,7 +51,7 @@ def send_alert(
 ) -> None:
     msg = build_message(email_cfg, details, screenshot_path)
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as smtp:
-        smtp.starttls()
+        smtp.starttls(context=ssl.create_default_context())
         smtp.login(email_cfg.sender, email_cfg.app_password)
         smtp.send_message(msg)
 
@@ -67,6 +68,6 @@ def send_test_email(email_cfg: EmailConfig) -> None:
         "App Password and SMTP settings are configured correctly."
     )
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as smtp:
-        smtp.starttls()
+        smtp.starttls(context=ssl.create_default_context())
         smtp.login(email_cfg.sender, email_cfg.app_password)
         smtp.send_message(msg)
