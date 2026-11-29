@@ -570,7 +570,7 @@ All four stay unticked.
 |---|---|---|
 | Spikes S1 to S4 | S4 passed; S1 to S3 run in part ([results](feasibility.md#21-results-2026-11-29)) | S1 and S2 counts and the S3 reboot need the owner |
 | NFR targets | See below | NFR-01 not verified end to end; NFR-02 to NFR-04 cannot be measured before v2.0 exists; NFR-05 and NFR-06 not measured on the full app while armed |
-| Secrets | Two latent leaks fixed with tests (the config object printed the app password; non-text log fields skipped address masking). `tests/test_no_secrets.py` scans committable files. A pattern scan of git history found only the placeholder and the test dummy | No CI exists, and nothing runs the tests automatically on commit or push. The scans match patterns; the real password was not compared |
+| Secrets | Two latent leaks fixed with tests (the config object printed the app password; non-text log fields skipped address masking). `tests/test_no_secrets.py` scans committable files. `.github/workflows/ci.yml`, added 2026-11-29, runs it with the other tests and ruff on GitHub on every push and pull request to `main`. A pattern scan of git history found only the placeholder and the test dummy | The workflow has not run on GitHub yet, and nothing runs the tests locally on commit or push. CI runs after a push, so it can report a committed secret but not stop it (no branch protection, [charter](project-charter.md#75-devsecops)). The scans match patterns and CI scans the checked-out files, not history; the real password was not compared |
 | Personal-data flows | Traced with the real code, network and mail server faked | **They do not match section 4.4** (below) |
 
 **Performance targets**

@@ -136,4 +136,4 @@ The sponsor accepted every recommendation on 2026-11-29. A decision can be reope
 | OD-5 | Failed-logon detection needs Security log rights [V] | Leave out, or add the account to Event Log Readers (needs admin; whether that is sufficient is [U]) | **Leave out** of v2.0 |
 | OD-6 | Email credential | Keep the Gmail app password, or move to OAuth | **Keep** the app password, behind a replaceable notifier |
 | OD-7 | Paid scanning is unavailable on a private repository | Stay private with free scanners, or make public (needs a licence and a history review) | **Stay private** |
-| OD-8 | A personal email address appears as the example recipient in `README.md` and `config.example.toml` [V] | Replace with a placeholder, or leave | **Replaced** in both files. Tests and git history still contain it |
+| OD-8 | A personal email address appears as the example recipient in `README.md` and `config.example.toml` [V] | Replace with a placeholder, or leave | **Replaced** in both files. Removed from the tests on 2026-11-29; git history still contains it |

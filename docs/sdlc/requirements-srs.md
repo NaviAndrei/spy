@@ -221,7 +221,7 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-02 | US-01 | `test_run_starts_disarmed_even_if_left_armed` | R-07 |
 | FR-03 | US-01 | `test_input_during_arm_delay_is_ignored` | R-07 |
 | FR-04 | US-02 | `test_single_input_alerts_only_once`, `test_new_input_respects_cooldown`, `test_last_activity_survives_tick_wraparound` | R-05 |
-| FR-05 | US-02 | `test_each_alert_looks_up_the_location_again`, `test_build_message_with_screenshot`; real capture: manual | R-05 |
+| FR-05 | US-02 | `test_each_alert_looks_up_the_location_again`, `test_build_message_with_screenshot`, `test_screenshot_uses_no_deprecated_call`; real capture: manual | R-05 |
 | FR-06 | US-03 | `test_alert_waits_for_the_delay`, `test_disarm_during_delay_cancels_and_deletes` | R-07, R-01 |
 | FR-07 | US-02 | `test_send_alert_uses_gmail_smtp_with_starttls_and_login`, `test_server_certificate_is_verified_before_login` | R-09 |
 | FR-08 | US-04 | `test_failed_send_is_retried_with_backoff_even_after_disarm`, `test_held_alert_survives_a_restart`, `test_outbox_is_capped_and_skips_corrupt_entries`, `test_corrupt_entry_does_not_keep_its_screenshot`, `test_failed_store_leaves_no_screenshot` | R-16 |
