@@ -31,7 +31,8 @@ def check_once(
 
     `armed_since` is the timestamp the service most recently observed the
     state becoming armed -- only activity *after* that moment counts, so
-    re-arming doesn't immediately fire on stale input history.
+    re-arming doesn't immediately fire on stale input history. Activity also
+    has to be newer than the last alert, so one input event alerts only once.
     """
     now = now if now is not None else time.time()
     state = store.load()
@@ -39,8 +40,8 @@ def check_once(
         return False
 
     last_activity = detector.last_activity_ts()
-    if last_activity <= armed_since:
-        return False  # no new activity since arming
+    if last_activity <= max(armed_since, state.last_alert_ts):
+        return False  # no new activity since arming or the last alert
 
     if state.in_cooldown(now, cfg.alert.cooldown_seconds):
         return False  # suppressed by cooldown
