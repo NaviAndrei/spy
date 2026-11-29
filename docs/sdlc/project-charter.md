@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft, awaiting sponsor sign-off |
+| Status | Signed off 2026-11-29 |
 | Date | 2026-11-29 |
 | Phase | 1, Planning (Product Manager, Software Architect, Security Architect views) |
 
@@ -66,11 +66,13 @@ Dates assume about 6 hours a week [U]. Effort is in [budget](budget.md#3-enginee
 ## 6. Exit gates
 
 **Gate P1 (end of planning)**
-- [ ] [Feasibility](feasibility.md) decision accepted
-- [ ] [Scope](project-scope.md) and [budget](budget.md) accepted
-- [ ] Every High risk has a mitigation or an explicit acceptance
+- [x] [Feasibility](feasibility.md) decision accepted
+- [x] [Scope](project-scope.md) and [budget](budget.md) accepted
+- [x] Every High risk has a mitigation or an explicit acceptance
 - [x] Open decisions in section 8 answered
-- [ ] Sponsor sign-off: name ______ date ______
+- [x] Sponsor sign-off: name NaviAndrei date 2026-11-29
+
+Signing also accepts the [residual risks](high-level-risks.md#3-residual-risks-to-accept-need-sponsor-sign-off). Entered on the owner's instruction.
 
 **Gate per release**
 - [ ] All Must requirements of the release pass their acceptance checks

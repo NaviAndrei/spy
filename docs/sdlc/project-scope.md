@@ -10,7 +10,9 @@ Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, scre
 
 **Offline run, 2026-11-29** [V]: with no network, input was detected, the IP lookup failed and the screenshot was still stored. Two send attempts failed 30 s apart, the alert stayed queued, and the third attempt, 60 s later with the network back, was accepted. A second alert raised during the outage was cancelled by disarming within its delay. The location is looked up only at capture, so an alert captured offline carries none [I].
 
-**Not verified:** the tray icon and its menu, arrival in the inbox, log rotation. The startup shortcut was not present on 2026-11-29 [V].
+**Confirmed by the owner, 2026-11-29:** the alert emails arrived in the mailbox, and the tray menu is present.
+
+**Not verified:** the tray menu's Arm, Disarm and Quit actions, log rotation. The startup shortcut was not present on 2026-11-29 [V].
 
 ## 2. In scope
 

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft, awaiting sign-off |
+| Status | Signed off 2026-11-29 |
 | Date | 2026-11-29 |
 | Phase | 2, Requirements (Business Analyst and Product Owner views, with End User, QA Lead and AppSec input) |
 
@@ -248,11 +248,13 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 
 | Check | PO | BA | Tech Lead | QA |
 |---|---|---|---|---|
-| Every FR has a story with Given/When/Then criteria | [ ] | [ ] | | [ ] |
-| Every NFR has a number or a yes/no test | | [ ] | [ ] | [ ] |
-| Negative and failure cases are covered | | | [ ] | [ ] |
-| Priorities and release split agreed | [ ] | [ ] | | |
-| Constraints are accepted | [ ] | | [ ] | |
-| Open decisions OD-2, OD-3, OD-5, OD-6 closed | [ ] | | [ ] | |
-| Spikes S1 to S4 scheduled, each with a fallback | | | [ ] | [ ] |
-| Signature and date | ______ | ______ | ______ | ______ |
+| Every FR has a story with Given/When/Then criteria | [x] | [x] | | [x] |
+| Every NFR has a number or a yes/no test | | [x] | [x] | [x] |
+| Negative and failure cases are covered | | | [x] | [x] |
+| Priorities and release split agreed | [x] | [x] | | |
+| Constraints are accepted | [x] | | [x] | |
+| Open decisions OD-2, OD-3, OD-5, OD-6 closed | [x] | | [x] | |
+| Spikes S1 to S4 scheduled, each with a fallback | | | [x] | [x] |
+| Signature and date | NaviAndrei, 2026-11-29 | NaviAndrei, 2026-11-29 | NaviAndrei, 2026-11-29 | NaviAndrei, 2026-11-29 |
+
+One person signed every role, on the day the document was written. Entered on the owner's instruction.

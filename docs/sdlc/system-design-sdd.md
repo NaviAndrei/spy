@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft, awaiting architecture and security review |
+| Status | Signed 2026-11-29 with four checks open (section 6) |
 | Date | 2026-11-29 |
 | Phase | 3, Design (Software Architect and UI/UX Designer views, with Tech Lead, Security Engineer and PO input) |
 
@@ -514,7 +514,7 @@ Category names are from general knowledge; the LINDDUN site was unreachable **[U
 
 ## 5. Architecture decision records
 
-All are **Proposed** until the exit gate is signed. Date 2026-11-29.
+All are **Accepted** by the sign-off in section 6. Date 2026-11-29.
 
 | ADR | Context | Decision | Consequences |
 |---|---|---|---|
@@ -535,16 +535,16 @@ All are **Proposed** until the exit gate is signed. Date 2026-11-29.
 ## 6. Exit gate: architecture and security review before coding
 
 **Architecture**
-- [ ] ADR-001 to ADR-013 accepted or revised
+- [x] ADR-001 to ADR-013 accepted or revised
 - [ ] Spikes S1 to S4 recorded with results
-- [ ] Every Must requirement maps to a module in section 3.1
+- [x] Every Must requirement maps to a module in section 3.1
 - [ ] NFR targets are reachable by this design, or changed
-- [ ] Migration from v1 files described and testable
+- [x] Migration from v1 files described and testable
 
 **Security**
-- [ ] Threat model reviewed; residual risks T-01 and T-02 accepted in writing
+- [x] Threat model reviewed; residual risks T-01 and T-02 accepted in writing (NaviAndrei, 2026-11-29)
 - [x] T-06 fixed and covered by a test
-- [ ] API request rules have negative tests planned
+- [x] API request rules have negative tests planned
 - [ ] Secrets never reach logs, repository or CI
 - [ ] Personal-data flows match section 4.4
 
@@ -552,10 +552,12 @@ All are **Proposed** until the exit gate is signed. Date 2026-11-29.
 
 | Role | Name | Date |
 |---|---|---|
-| Software Architect | ______ | ______ |
-| Tech Lead | ______ | ______ |
-| Security Engineer | ______ | ______ |
-| UI/UX Designer | ______ | ______ |
-| Product Owner | ______ | ______ |
+| Software Architect | NaviAndrei | 2026-11-29 |
+| Tech Lead | NaviAndrei | 2026-11-29 |
+| Security Engineer | NaviAndrei | 2026-11-29 |
+| UI/UX Designer | NaviAndrei | 2026-11-29 |
+| Product Owner | NaviAndrei | 2026-11-29 |
 
-One person holds these roles, so sign no sooner than 24 hours after finishing the review (R-06).
+One person holds these roles, so sign no sooner than 24 hours after finishing the review (R-06). **That wait was not observed:** the document was signed the day it was written. Entered on the owner's instruction.
+
+**Open at signing:** spike results, NFR targets being reachable (spike S4 not run), secrets staying out of logs, repository and CI, and personal-data flows matching section 4.4.
