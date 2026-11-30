@@ -372,7 +372,8 @@ The v1 pattern stays: a failure is logged once per failing streak, work already 
 | Rule file invalid | Keep the last valid set; at first start use built-in input and unlock rules |
 | Event queue full | Count drops, record a `self.dropped` event |
 | Screenshot fails (including locked screen) | Incident continues as text only |
-| IP lookup fails | "unavailable" |
+| IP lookup fails, or takes longer than 6 s in all | "unavailable" |
+| spy stops before an alert's lookup ends | The alert is sent at the next start with location "unavailable"; a later lookup could report a different place |
 | Encryption fails | Keep the incident, do not write plaintext, log an error |
 | Send fails | Backoff 30 s doubling to 600 s (existing) |
 | Authentication rejected | Same retry, plus a tray warning |
@@ -525,7 +526,7 @@ All are **Accepted** by the sign-off in section 6. Date 2026-11-29.
 | 001 Process model | One user, one device | Modular monolith in the user session | Simple; can be killed by the same user |
 | 002 Privilege | No admin setup wanted; Security log is denied [V] | Normal rights only | No failed-logon or driver telemetry |
 | 003 Storage | JSON state has a race; queue needs history | SQLite replaces `state.json` and the JSON outbox | Transactions and queries; one migration to write |
-| 004 Capture order | The IP lookup delays the screenshot in v1 | Screenshot first, enrich and seal after | An extra lifecycle state |
+| 004 Capture order | The IP lookup delays the screenshot in v1 | Screenshot first, enrich and seal after | An extra lifecycle state. In v1 (built 2026-11-30) a watcher thread stores and cancels, one sender thread looks up and sends, and the "waiting" states are held in memory only. A stalled send delays the next alert's lookup and mail, not its screenshot |
 | 005 Rules | Need tunable detection without a new dependency | TOML rules, Sigma-inspired | Existing Sigma rules cannot be imported |
 | 006 Evidence integrity | No server to hold a trusted copy | SHA-256 chain, hash emailed with each alert | Alteration is evident, not blocked |
 | 007 Sensors | Keyboard hooks invite antivirus flags [U] | Windows notifications and input time; `pynput` installed only off Windows | No key content, by design; needs spikes S1, S2 |
@@ -583,7 +584,7 @@ Three stay unticked. Personal-data flows was ticked on 2026-11-30.
 
 | NFR | Target | Measured | Result |
 |---|---|---|---|
-| NFR-01 | Screenshot within 1.0 s of input, p95 | Capture p95 198 ms plus up to 200 ms polling is about 0.4 s for the screenshot-first order [I]. v1 does the IP lookup first: five live runs took 0.285 to 1.088 s from detection to stored, the two fastest while offline | Reachable by the design [I]; v1 had one sample over; the 50 end-to-end trials were not run |
+| NFR-01 | Screenshot within 1.0 s of input, p95 | Capture p95 198 ms plus up to 200 ms polling is about 0.4 s for the screenshot-first order [I]. v1 does the IP lookup first: five live runs took 0.285 to 1.088 s from detection to stored, the two fastest while offline | Reachable by the design [I]; v1 had one sample over; the 50 end-to-end trials were not run. FR-13 (2026-11-30) now stores the screenshot before the lookup; the time has not been measured again |
 | NFR-02 to NFR-04 | Detection, delivery, throughput | Nothing | Not measurable yet |
 | NFR-05, NFR-06 (v2.0 targets) | Under 1% of a core; under 150 MB | 600 s of the v1 poll loop, armed and idle, without the tray (`python -m spikes.perf_idle --seconds 600`): 0.445% of one logical core, working set 34.3 MB. The full running app over the same time, **disarmed**: 0.82% (4.97 CPU s in 606 s), working set 43.3 MB before and 32.3 MB after, 140.1 MB peak since it started | Under both limits in what was measured. The full app while armed was not measured then. On 2026-11-30, with the banner up, armed for 60 s inside a very long arming delay: 0.651% of one core, 55.0 MB. No capture happened in that window, and 60 s is shorter than the 10 min the target names |
 | NFR-07 to NFR-10 | Disk, availability, offline, retention | Not measured | v2.0 |
@@ -600,7 +601,7 @@ Three stay unticked. Personal-data flows was ticked on 2026-11-30.
 | Retention | Screenshots deleted after 7 days; queued and `.bad` entries after 30; leftover screenshot and partial files after 7. Checked at start and every 60 s | Matches while spy runs; nothing expires while it is stopped |
 | Erase | `erase --all` removes the queue folder and old temp screenshots. The zero overwrite is best effort: an SSD or backup can keep old copies | Matches for local data; no per-incident erase (v2.0) |
 | Notice | Banner on the primary monitor while armed; tray tooltip | Matches (ADR-014). Seen on screen on 2026-11-30 [V] |
-| IP lookup | HTTPS request to ipinfo.io, made before the screenshot | Matches section 2.4; order is the known FR-13 gap |
+| IP lookup | HTTPS request to ipinfo.io, made by the sender thread after the screenshot is stored (since FR-13, 2026-11-30) | Matches section 2.4 |
 | Email | Verified TLS; host name in the subject; time, host name, IP and location in the body; one PNG | Matches; mailbox copies stay until deleted by hand |
 | Logs | No IP, location or address appeared in the traced run. The start line holds the config path, which contains the Windows user name. Rotated by size; lines older than 30 days are dropped at start and every 60 s | Matches the 30-day limit while spy runs. A mail server error that quotes the IP would be logged [I] |
 | `state.json`, `health.json` | Armed flag, last alert time; process ID, heartbeat, last send result | No personal content beyond timing |

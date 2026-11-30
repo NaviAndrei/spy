@@ -28,7 +28,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-10 | Write rotating structured logs with address redaction and crash capture | S | v1 | Implemented | US-06 |
 | FR-11 | Run at most one agent per user session | M | v1.1 | Implemented | US-07 |
 | FR-12 | Change state transactionally; unreadable state must be reported and must not silently disarm | M | v1.1 | Planned | US-07 |
-| FR-13 | Take the screenshot before any network call, and send mail off the detection loop | M | v1.1 | Planned | US-08 |
+| FR-13 | Take the screenshot before any network call, and send mail off the detection loop | M | v1.1 | Implemented | US-08 |
 | FR-14 | Store the email credential encrypted for the current user, never in `config.toml` | M | v1.1 | Planned | US-09 |
 | FR-15 | `status` reports whether autostart is installed | M | v1.1 | Implemented | US-05 |
 | FR-16 | Store events and incidents in a local database; record sensor events only while armed | M | v2.0 | Planned | US-10 |
@@ -229,7 +229,7 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-10 | US-06 | `test_json_lines_with_extra_fields_and_redaction`, `test_non_string_fields_are_redacted`, `test_logging_the_config_does_not_reveal_the_password`, `test_thread_crash_is_logged`, `test_log_lines_older_than_30_days_are_dropped`, `test_a_line_expires_at_exactly_30_days`, `test_log_that_cannot_be_rewritten_is_reported_once_and_retried` | R-05 |
 | FR-11 | US-07 | `test_second_run_exits_without_changing_anything`, `test_second_lock_is_refused_until_the_first_is_released`, `test_lock_of_a_killed_process_is_free_again`, `test_lock_file_left_by_an_earlier_run_does_not_block`, `test_run_releases_the_lock_when_it_ends`, `test_run_refuses_if_the_lock_file_cannot_be_used` | R-15 |
 | FR-12 | US-07 | Planned: concurrent-disarm, unreadable-store | R-15 |
-| FR-13 | US-08 | Planned: slow-lookup ordering, hung-send | R-01 |
+| FR-13 | US-08 | `test_screenshot_is_stored_before_any_network_call`, `test_new_screenshot_is_stored_while_the_network_hangs`, `test_alert_is_not_sent_before_its_lookup_ends`, `test_sender_leaves_an_alert_that_can_still_be_cancelled`, `test_cancel_during_the_lookup_leaves_nothing`, `test_restart_before_the_lookup_sends_without_it`, `test_lookup_that_never_answers_is_given_up`, `test_stop_does_not_wait_for_a_stalled_send`; timing on the device: not measured | R-01 |
 | FR-14 | US-09 | Planned: encrypt round trip, migration, log scan | R-04 |
 | FR-15 | US-05 | `test_status_says_autostart_is_not_installed`, `test_status_says_autostart_is_installed`, `test_a_folder_with_the_shortcut_name_does_not_count`, `test_status_says_unknown_off_windows`, `test_installer_writes_the_shortcut_that_status_looks_for` | R-05 |
 | FR-16 | US-10 | Planned: store and migration | R-03 |
@@ -239,7 +239,7 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-21 | US-14 | Planned: tamper cases | R-03 |
 | FR-22 | US-15 | Planned: cancel, kill, external change | R-01 |
 | FR-23 | US-16 | Planned: clock-injected | R-07, R-09 |
-| FR-24 | US-17 | `test_screenshot_expires_after_7_days_and_the_entry_after_30`, `test_leftover_files_expire`, `test_watcher_purges_before_sending_and_not_on_every_poll`, `test_erase_all_removes_everything_and_reports_it`, `test_erase_needs_a_clear_yes`; planned: per-incident erase | R-02 |
+| FR-24 | US-17 | `test_screenshot_expires_after_7_days_and_the_entry_after_30`, `test_leftover_files_expire`, `test_sender_purges_before_sending_and_not_on_every_poll`, `test_erase_all_removes_everything_and_reports_it`, `test_erase_needs_a_clear_yes`; planned: per-incident erase | R-02 |
 | FR-25 | US-18 | Planned | R-02 |
 | FR-26, FR-27 | US-19 | Planned: API contract and negative tests, ZAP | R-14 |
 | FR-28 | US-20 | Planned | R-02 |
