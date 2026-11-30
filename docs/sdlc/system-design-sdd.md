@@ -608,6 +608,7 @@ Three stay unticked. Personal-data flows was ticked on 2026-11-30.
 - Each section 4.4 mitigation is in place for v1 within the limits below: retention of 30 and 7 days, encryption, erase, TLS, armed-only recording and the banner. "Use only on your own devices, do not share" is a rule in the README, not something code enforces.
 - Real armed run, one watcher, 2026-11-30: the alert was stored encrypted at 14:06:25, the mail server accepted it at 14:06:36 on the first attempt, and the queue was then empty [V]. The owner confirmed the same day that the email arrived with its screenshot.
 - DPAPI data stays readable across a restart of Windows (spike S3, run by hand, not from a startup entry).
+- CI ran these changes on GitHub on 2026-11-30 (commit `168f2fe`): ruff reported nothing and 111 tests passed [V]. This does not repeat the armed run or the checks on screen.
 
 **Limits that remain**
 - Queued entries and logs expire only while spy runs.
@@ -617,4 +618,3 @@ Three stay unticked. Personal-data flows was ticked on 2026-11-30.
 - The banner covers the primary monitor only, not the lock screen, appears in screenshots, and anyone who sees it can disarm.
 - A mail server error that quotes the IP would be logged [I].
 - A watcher started before these changes keeps writing plaintext until it is stopped, and does not take the single-instance lock (ADR-015), so a new one can start beside it. On 2026-11-30, before the lock, two watchers set four captured alerts aside as `.bad` and none was sent [V].
-- CI has not run these changes; the tests have run on this machine only.
