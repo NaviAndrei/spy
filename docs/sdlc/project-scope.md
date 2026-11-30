@@ -6,7 +6,9 @@ Related: [Charter](project-charter.md) · [Requirements](requirements-srs.md) ·
 
 Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue (encrypted, with 7 and 30 day expiry), 30-day log expiry, a single-instance lock, `erase --all`, an on-screen monitoring notice, JSON logs, heartbeat, tray and CLI, with `status` reporting whether the logon shortcut exists [V]. The 145 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
 
-**Added 2026-11-30:** encryption, expiry, erase and the notice. The runs dated 2026-11-29 below predate them. Later the same day the screenshot was moved ahead of the IP lookup, and the lookup and mail onto a sender thread (FR-13); none of the runs below covers that.
+**Added 2026-11-30:** encryption, expiry, erase and the notice. The runs dated 2026-11-29 below predate them. Later the same day the screenshot was moved ahead of the IP lookup, and the lookup and mail onto a sender thread (FR-13); of the runs below, only the FR-13 one covers that.
+
+**Live run with FR-13, 2026-11-30** [V, from the log]: the watcher and sender threads started, spy was armed and the banner shown. Input was detected, and the alert with its screenshot was stored 0.27 s after detection (one sample, not timed from the input itself). The mail server accepted it on the first attempt 12 s after storing, with a 2.5 s send, and disarming hid the banner. The log shows no lookup failure. The owner ran the test and reported that it passed. It did not cover a slow or dead network, a disarm during the delay, or Quit during a send. CI passed on the same code (commit `81373f8`): ruff reported nothing and 145 tests passed.
 
 **Live run with these, 2026-11-30** [V]: one watcher under `pythonw`, armed from the CLI, the banner shown; real input was detected, the alert was stored encrypted, the mail server accepted it 11 s later on the first attempt, and disarming hid the banner. The owner confirmed the same day that the email arrived with its screenshot.
 
