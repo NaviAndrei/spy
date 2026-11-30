@@ -124,6 +124,7 @@ sequenceDiagram
 | `spy/chain.py` | Hash and verify (pure functions) | none | New |
 | `spy/store.py` | All SQL, migrations, retention | `chain` | Replaces `state.py`, `outbox.py` |
 | `spy/protect.py` | Encrypt and decrypt (interface plus DPAPI) | none | Exists; protects the v1 queue |
+| `spy/vault.py` | The app password, encrypted on disk | `config`, `protect` | Exists |
 | `spy/banner.py` | Monitoring notice while armed | `state` | Exists |
 | `spy/delivery.py` | Queue, backoff, email cap | `store`, `notifier` | From `outbox.py` backoff |
 | `spy/notifier.py` | Build and send mail | `config` | Exists |
@@ -290,7 +291,7 @@ The rule shape is inspired by Sigma and is not Sigma-compatible. Screenshots lar
 
 ### 3.4 Command line
 
-Existing: `run`, `arm`, `disarm`, `status`, `test-email`, and `erase --all` (added 2026-11-30 for the v1 queue: asks for `yes`, overwrites then deletes the queue folder and old temp screenshots, and reports counts; logs and mailbox copies stay). Added: `set-password` (v1.1); `verify [--expect SEQ HASH]`, `erase <seq>|--all`, `export <seq> <folder>` (v2.0); `ui` (v2.1).
+Existing: `run`, `arm`, `disarm`, `status`, `test-email`, and `erase --all` (added 2026-11-30 for the v1 queue: asks for `yes`, overwrites then deletes the queue folder and old temp screenshots, and reports counts; logs and mailbox copies stay). Added: `set-password [--from-config]` (v1.1, added 2026-11-30: reads without echo and only from a console; `--from-config` moves a plain-text line out of `config.toml` after `yes`); `verify [--expect SEQ HASH]`, `erase <seq>|--all`, `export <seq> <folder>` (v2.0); `ui` (v2.1).
 
 ### 3.5 Local review API (v2.1)
 
@@ -375,6 +376,8 @@ The v1 pattern stays: a failure is logged once per failing streak, work already 
 | IP lookup fails, or takes longer than 6 s in all | "unavailable" |
 | spy stops before an alert's lookup ends | The alert is sent at the next start with location "unavailable"; a later lookup could report a different place |
 | Encryption fails | Keep the incident, do not write plaintext, log an error |
+| Stored app password cannot be decrypted | `run` logs an error naming `set-password` and exits; it does not fall back to `config.toml` |
+| App password only in `config.toml` | v1.1: used, with a warning at start and in `status`. v2.0: no longer read |
 | Send fails | Backoff 30 s doubling to 600 s (existing) |
 | Authentication rejected | Same retry, plus a tray warning |
 | Database locked | Busy timeout, then retry the step |
@@ -530,7 +533,7 @@ All are **Accepted** by the sign-off in section 6. Date 2026-11-29.
 | 005 Rules | Need tunable detection without a new dependency | TOML rules, Sigma-inspired | Existing Sigma rules cannot be imported |
 | 006 Evidence integrity | No server to hold a trusted copy | SHA-256 chain, hash emailed with each alert | Alteration is evident, not blocked |
 | 007 Sensors | Keyboard hooks invite antivirus flags [U] | Windows notifications and input time; `pynput` installed only off Windows | No key content, by design; needs spikes S1, S2 |
-| 008 Secrets | Password is in plain text | DPAPI for credential and evidence | Tied to one account; backups are not portable |
+| 008 Secrets | Password is in plain text | DPAPI for credential and evidence | Tied to one account; backups are not portable. v1.1 keeps the plain-text fallback, with a warning, so that an upgrade does not stop spy at logon; remove it in v2.0 |
 | 009 Review UI | The owner wants to browse incidents | Loopback API and static page, on demand | Adds the only listening socket; `http.server` is not hardened for exposure. Fall back to a Tkinter window if NFR-12 checks cannot be met |
 | 010 LLM triage | Untrusted text, no demonstrated value | Not included | Manual triage |
 | 011 Retention | Minimise personal data | 7 days evidence, 30 days records | Old matters need `export` first (OD-2) |

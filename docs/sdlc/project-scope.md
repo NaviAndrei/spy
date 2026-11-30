@@ -4,9 +4,11 @@ Related: [Charter](project-charter.md) · [Requirements](requirements-srs.md) ·
 
 ## 1. Starting point (v1, in the repository today)
 
-Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue (encrypted, with 7 and 30 day expiry), 30-day log expiry, a single-instance lock, `erase --all`, an on-screen monitoring notice, JSON logs, heartbeat, tray and CLI, with `status` reporting whether the logon shortcut exists [V]. The 145 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
+Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue (encrypted, with 7 and 30 day expiry), 30-day log expiry, a single-instance lock, `erase --all`, an on-screen monitoring notice, JSON logs, heartbeat, tray and CLI, with `status` reporting whether the logon shortcut exists, and a `set-password` command that keeps the app password encrypted (FR-14; a plain-text line in `config.toml` still works, with a warning, until v2.0) [V]. The 184 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
 
 **Added 2026-11-30:** encryption, expiry, erase and the notice. The runs dated 2026-11-29 below predate them. Later the same day the screenshot was moved ahead of the IP lookup, and the lookup and mail onto a sender thread (FR-13); of the runs below, only the FR-13 one covers that.
+
+**Encrypted app password (FR-14), 2026-11-30.** The owner moved the password out of `config.toml` on the target laptop. `status` then reported `password: encrypted`, and the log showed a watcher, started by hand with `python.exe` before any restart, reading it from the encrypted store [V]. **Reported by the owner, not checked against the log:** after a restart, sending succeeded. The report does not say whether Windows started the watcher at logon under `pythonw`, or whether the message was an alert or a test email.
 
 **Live run with FR-13, 2026-11-30** [V, from the log]: the watcher and sender threads started, spy was armed and the banner shown. Input was detected, and the alert with its screenshot was stored 0.27 s after detection (one sample, not timed from the input itself). The mail server accepted it on the first attempt 12 s after storing, with a 2.5 s send, and disarming hid the banner. The log shows no lookup failure. The owner ran the test and reported that it passed. It did not cover a slow or dead network, a disarm during the delay, or Quit during a send. CI passed on the same code (commit `81373f8`): ruff reported nothing and 145 tests passed.
 
@@ -22,7 +24,7 @@ Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, scre
 
 **The device record does not corroborate that report** [V, checked 21:15 on 2026-11-29]: the log holds no tray-click or "spy stopped" line, the watcher started at 19:32 was still running, and neither a Startup folder nor the user's Run key held a spy entry. Repeat the test and confirm the log lines before relying on it for a release gate.
 
-**Not verified:** log rotation.
+**Not verified:** log rotation; from the device record, reading the encrypted app password in a watcher started at logon (see the owner's report above).
 
 ## 2. In scope
 

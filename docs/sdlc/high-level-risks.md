@@ -36,7 +36,7 @@ Found by reading the code on 2026-11-29. Except for the certificate check, which
 | State is read, changed and written without a lock, so recording an alert can undo a disarm made at the same moment | `spy/state.py` | [I] | R-15 |
 | An unreadable state file counts as disarmed | `spy/state.py` | [V] | R-01 |
 | The IP lookup runs before the screenshot, delaying capture when the network is slow. **Fixed 2026-11-30** (FR-13) | `spy/service.py`, `spy/capture.py` | [V] order; delay size [I] | R-01 |
-| The app password is stored in plain text | `spy/config.py` | [V] | R-04 |
+| The app password is stored in plain text. **Partly fixed 2026-11-30**: `set-password` stores it with DPAPI; a plain-text line still works, with a warning, until v2.0 | `spy/config.py`, `spy/vault.py` | [V] | R-04 |
 | Unsent screenshots have no age limit and are not encrypted. **Fixed 2026-11-30**: encrypted with DPAPI, deleted after 7 days while spy runs | `spy/outbox.py` | [V] | R-02, R-03 |
 | Sending blocks the detection loop. **Fixed 2026-11-30** (FR-13) | `spy/service.py` | [V] | R-01 |
 | Dependencies use minimum versions only | `requirements.txt` | [V] | R-13 |

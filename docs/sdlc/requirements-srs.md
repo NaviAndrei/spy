@@ -29,7 +29,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-11 | Run at most one agent per user session | M | v1.1 | Implemented | US-07 |
 | FR-12 | Change state transactionally; unreadable state must be reported and must not silently disarm | M | v1.1 | Planned | US-07 |
 | FR-13 | Take the screenshot before any network call, and send mail off the detection loop | M | v1.1 | Implemented | US-08 |
-| FR-14 | Store the email credential encrypted for the current user, never in `config.toml` | M | v1.1 | Planned | US-09 |
+| FR-14 | Store the email credential encrypted for the current user, never in `config.toml` | M | v1.1 | Partly: `set-password` stores it with DPAPI; a plain-text line in `config.toml` still works, with a warning, until v2.0 | US-09 |
 | FR-15 | `status` reports whether autostart is installed | M | v1.1 | Implemented | US-05 |
 | FR-16 | Store events and incidents in a local database; record sensor events only while armed | M | v2.0 | Planned | US-10 |
 | FR-17 | Detect session lock, unlock, logon and logoff | M | v2.0 | Planned | US-11 |
@@ -46,7 +46,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-28 | Erase an incident's evidence from the review screen | S | v2.1 | Planned | US-20 |
 | FR-29 | Encrypt stored screenshots and incident details for the current user | M | v2.0 | Partly: v1 queue encrypted | US-09 |
 
-v2.0 changes v1 behaviour in three places: a sent screenshot is kept locally until retention expires (v1 deletes it), a cancelled alert leaves a record without the screenshot (v1 leaves nothing), and unsent evidence expires (v1 has done this since 2026-11-30: screenshot after 7 days, entry after 30).
+v2.0 also stops reading the app password from `config.toml` (the v1.1 fallback of FR-14 is removed). It changes v1 behaviour in three further places: a sent screenshot is kept locally until retention expires (v1 deletes it), a cancelled alert leaves a record without the screenshot (v1 leaves nothing), and unsent evidence expires (v1 has done this since 2026-11-30: screenshot after 7 days, entry after 30).
 
 ## 2. Non-functional requirements
 
@@ -230,7 +230,7 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-11 | US-07 | `test_second_run_exits_without_changing_anything`, `test_second_lock_is_refused_until_the_first_is_released`, `test_lock_of_a_killed_process_is_free_again`, `test_lock_file_left_by_an_earlier_run_does_not_block`, `test_run_releases_the_lock_when_it_ends`, `test_run_refuses_if_the_lock_file_cannot_be_used` | R-15 |
 | FR-12 | US-07 | Planned: concurrent-disarm, unreadable-store | R-15 |
 | FR-13 | US-08 | `test_screenshot_is_stored_before_any_network_call`, `test_new_screenshot_is_stored_while_the_network_hangs`, `test_alert_is_not_sent_before_its_lookup_ends`, `test_sender_leaves_an_alert_that_can_still_be_cancelled`, `test_cancel_during_the_lookup_leaves_nothing`, `test_restart_before_the_lookup_sends_without_it`, `test_lookup_that_never_answers_is_given_up`, `test_stop_does_not_wait_for_a_stalled_send`; timing on the device: not measured | R-01 |
-| FR-14 | US-09 | Planned: encrypt round trip, migration, log scan | R-04 |
+| FR-14 | US-09 | `test_stored_password_reads_back_and_is_not_readable_on_disk`, `test_set_password_stores_what_was_typed`, `test_set_password_never_reads_without_a_console`, `test_from_config_moves_the_password_and_keeps_the_rest`, `test_unreadable_store_does_not_fall_back_to_plain_text`, `test_start_log_names_interpreter_and_source_but_no_value`, `test_pythonw_can_read_the_stored_password`; on the device: the owner reported a successful send after a restart on 2026-11-30, not checked against the log, so reading it at logon is not verified; another account: simulated with damaged data | R-04 |
 | FR-15 | US-05 | `test_status_says_autostart_is_not_installed`, `test_status_says_autostart_is_installed`, `test_a_folder_with_the_shortcut_name_does_not_count`, `test_status_says_unknown_off_windows`, `test_installer_writes_the_shortcut_that_status_looks_for` | R-05 |
 | FR-16 | US-10 | Planned: store and migration | R-03 |
 | FR-17, FR-18 | US-11 | Planned: fake notices; manual on device | R-10 |
