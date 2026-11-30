@@ -4,7 +4,7 @@ Related: [Charter](project-charter.md) · [Requirements](requirements-srs.md) ·
 
 ## 1. Starting point (v1, in the repository today)
 
-Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue (encrypted, with 7 and 30 day expiry), 30-day log expiry, a single-instance lock, `erase --all`, an on-screen monitoring notice, JSON logs, heartbeat, tray and CLI [V]. The 111 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
+Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue (encrypted, with 7 and 30 day expiry), 30-day log expiry, a single-instance lock, `erase --all`, an on-screen monitoring notice, JSON logs, heartbeat, tray and CLI, with `status` reporting whether the logon shortcut exists [V]. The 131 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
 
 **Added 2026-11-30:** encryption, expiry, erase and the notice. The runs dated 2026-11-29 below predate them.
 

@@ -4,7 +4,7 @@ Usage:
     python -m spy run          # start the background watcher (+ tray icon if available)
     python -m spy arm          # arm: activity from now on will trigger an alert
     python -m spy disarm       # disarm: stop alerting
-    python -m spy status       # show watcher health, armed state, last alert
+    python -m spy status       # watcher health, armed state, last alert, autostart
     python -m spy erase --all  # delete all queued alerts and screenshots
     python -m spy test-email   # send a test email to verify SMTP settings
 """
@@ -19,6 +19,7 @@ import time
 from collections import Counter
 
 from spy import __version__
+from spy.autostart import shortcut_path
 from spy.banner import Banner
 from spy.config import ConfigError, load_config
 from spy.detector import get_default_detector
@@ -77,8 +78,16 @@ def cmd_status(_args: argparse.Namespace) -> int:
     else:
         print("watcher: NOT running")
     print(f"pending alerts: {Outbox(default_outbox_path()).count()}")
+    print(f"autostart: {_autostart()}")
     print(f"log file: {default_log_path()}")
     return 0
+
+
+def _autostart() -> str:
+    path = shortcut_path()
+    if path is None:
+        return "unknown (no Windows Startup folder)"
+    return "installed" if path.is_file() else "NOT installed (see install_startup.ps1)"
 
 
 def cmd_erase(_args: argparse.Namespace) -> int:

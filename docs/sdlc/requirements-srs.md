@@ -30,7 +30,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-12 | Change state transactionally; unreadable state must be reported and must not silently disarm | M | v1.1 | Planned | US-07 |
 | FR-13 | Take the screenshot before any network call, and send mail off the detection loop | M | v1.1 | Planned | US-08 |
 | FR-14 | Store the email credential encrypted for the current user, never in `config.toml` | M | v1.1 | Planned | US-09 |
-| FR-15 | `status` reports whether autostart is installed | M | v1.1 | Planned | US-05 |
+| FR-15 | `status` reports whether autostart is installed | M | v1.1 | Implemented | US-05 |
 | FR-16 | Store events and incidents in a local database; record sensor events only while armed | M | v2.0 | Planned | US-10 |
 | FR-17 | Detect session lock, unlock, logon and logoff | M | v2.0 | Planned | US-11 |
 | FR-18 | Detect device arrival and removal | M | v2.0 | Planned | US-11 |
@@ -231,7 +231,7 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-12 | US-07 | Planned: concurrent-disarm, unreadable-store | R-15 |
 | FR-13 | US-08 | Planned: slow-lookup ordering, hung-send | R-01 |
 | FR-14 | US-09 | Planned: encrypt round trip, migration, log scan | R-04 |
-| FR-15 | US-05 | Planned | R-05 |
+| FR-15 | US-05 | `test_status_says_autostart_is_not_installed`, `test_status_says_autostart_is_installed`, `test_a_folder_with_the_shortcut_name_does_not_count`, `test_status_says_unknown_off_windows`, `test_installer_writes_the_shortcut_that_status_looks_for` | R-05 |
 | FR-16 | US-10 | Planned: store and migration | R-03 |
 | FR-17, FR-18 | US-11 | Planned: fake notices; manual on device | R-10 |
 | FR-19 | US-12 | Planned | R-07 |

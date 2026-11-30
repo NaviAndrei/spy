@@ -115,6 +115,7 @@ sequenceDiagram
 |---|---|---|---|
 | `spy/__main__.py` | CLI, startup, single instance | all | Exists; extend |
 | `spy/instance.py` | One watcher per data folder | `config` | Exists |
+| `spy/autostart.py` | Path of the logon shortcut, for `status` | none | Exists |
 | `spy/sensors/` | Produce events; no decisions | `events` | `detector*.py` moves here |
 | `spy/events.py` | Event types | none | New |
 | `spy/engine.py` | Rules, correlation, suppression, incident creation | `store`, `rules`, `capture` | Replaces `service.py` `Watcher` |

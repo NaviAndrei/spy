@@ -102,6 +102,11 @@ This drops a shortcut in your Startup folder that launches
 `pythonw -m spy run` (no console window) whenever you log in. It always
 starts **disarmed** — you still arm it manually each time you step away.
 
+`python -m spy status` shows `autostart: installed` when that shortcut exists.
+It does not check where the shortcut points, so run the script again if you
+move the folder or change Python, and it cannot tell whether you switched the
+entry off in Task Manager.
+
 ## CLI reference
 
 | Command              | Effect                                            |
@@ -109,7 +114,7 @@ starts **disarmed** — you still arm it manually each time you step away.
 | `python -m spy run`             | Start the watcher + tray icon (blocks)             |
 | `python -m spy arm`             | Arm — next activity triggers an alert              |
 | `python -m spy disarm`          | Disarm — stop alerting                             |
-| `python -m spy status`          | Show watcher health, armed state, last alert       |
+| `python -m spy status`          | Show watcher health, armed state, autostart        |
 | `python -m spy erase --all`     | Delete all queued alerts and screenshots           |
 | `python -m spy test-email`      | Send a one-off test email to verify SMTP config    |
 
