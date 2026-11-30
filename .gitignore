@@ -9,3 +9,5 @@ state.json
 *.egg-info/
 build/
 dist/
+# Personal learning notes, never committed
+docs/lessons/
