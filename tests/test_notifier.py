@@ -32,21 +32,20 @@ def test_build_message_no_screenshot():
     assert list(msg.iter_attachments()) == []
 
 
-def test_build_message_with_screenshot(tmp_path):
-    shot = tmp_path / "shot.png"
-    shot.write_bytes(b"\x89PNG\r\n\x1a\nfakepngdata")
+def test_build_message_with_screenshot():
+    shot = b"\x89PNG\r\n\x1a\nfakepngdata"
 
     msg = build_message(make_email_cfg(), make_details(), shot)
     attachments = list(msg.iter_attachments())
     assert len(attachments) == 1
-    assert attachments[0].get_filename() == "shot.png"
+    assert attachments[0].get_filename() == "screenshot.png"
     assert attachments[0].get_content_type() == "image/png"
+    assert attachments[0].get_content() == shot
 
 
-def test_build_message_missing_screenshot_file_not_attached(tmp_path):
-    missing = tmp_path / "does_not_exist.png"
-    msg = build_message(make_email_cfg(), make_details(), missing)
-    assert list(msg.iter_attachments()) == []
+def test_build_message_says_when_there_is_no_screenshot():
+    msg = build_message(make_email_cfg(), make_details(), None)
+    assert "(no screenshot:" in msg.get_content()
 
 
 @patch("spy.notifier.smtplib.SMTP")

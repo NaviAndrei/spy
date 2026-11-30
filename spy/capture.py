@@ -6,7 +6,6 @@ import platform
 import socket
 import time
 from dataclasses import dataclass
-from pathlib import Path
 
 import requests
 
@@ -44,10 +43,9 @@ def _lookup_ip() -> dict:
         return {}
 
 
-def take_screenshot(out_path: Path) -> Path | None:
-    """Capture the full virtual screen to `out_path` (PNG). Returns the path,
-    or None if capture failed (e.g. no display available -- e.g. headless
-    test environment)."""
+def take_screenshot() -> bytes | None:
+    """Capture the full virtual screen as PNG bytes, or None if capture failed
+    (e.g. no display). Nothing is written to disk: the outbox encrypts it."""
     try:
         import mss
         import mss.tools
@@ -59,9 +57,7 @@ def take_screenshot(out_path: Path) -> Path | None:
         with mss.MSS() as sct:
             monitor = sct.monitors[0]  # 0 = full virtual screen, all monitors
             shot = sct.grab(monitor)
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            mss.tools.to_png(shot.rgb, shot.size, output=str(out_path))
-        return out_path
+            return mss.tools.to_png(shot.rgb, shot.size)
     except Exception:
         log.warning("Screenshot capture failed", exc_info=True)
         return None

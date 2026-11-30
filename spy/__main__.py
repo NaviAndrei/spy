@@ -5,6 +5,7 @@ Usage:
     python -m spy arm          # arm: activity from now on will trigger an alert
     python -m spy disarm       # disarm: stop alerting
     python -m spy status       # show watcher health, armed state, last alert
+    python -m spy erase --all  # delete all queued alerts and screenshots
     python -m spy test-email   # send a test email to verify SMTP settings
 """
 from __future__ import annotations
@@ -15,14 +16,22 @@ import platform
 import sys
 import threading
 import time
+from collections import Counter
 
 from spy import __version__
+from spy.banner import Banner
 from spy.config import ConfigError, load_config
 from spy.detector import get_default_detector
 from spy.health import HealthReporter, default_health_path, read_health
 from spy.logging_setup import default_log_path, set_level, setup_logging
 from spy.notifier import send_test_email
-from spy.outbox import Outbox, default_outbox_path
+from spy.outbox import (
+    Outbox,
+    default_outbox_path,
+    erasable_files,
+    erase,
+    file_kind,
+)
 from spy.service import run_forever
 from spy.state import StateStore, default_state_path
 
@@ -64,6 +73,35 @@ def cmd_status(_args: argparse.Namespace) -> int:
     print(f"pending alerts: {Outbox(default_outbox_path()).count()}")
     print(f"log file: {default_log_path()}")
     return 0
+
+
+def cmd_erase(_args: argparse.Namespace) -> int:
+    paths = erasable_files(default_outbox_path())
+    if not paths:
+        print("Nothing to erase.")
+        return 0
+    print(f"This permanently deletes {len(paths)} file(s): {_counts(paths)}.")
+    print("Alerts not yet emailed will never be sent.")
+    try:
+        answer = input("Type yes to erase: ")
+    except (EOFError, KeyboardInterrupt):
+        answer = ""
+    if answer.strip().lower() != "yes":
+        print("Nothing was erased.")
+        return 1
+
+    # Listed again: the watcher may have added or sent something meanwhile.
+    erased, failed = erase(erasable_files(default_outbox_path()))
+    print(f"Erased {len(erased)} file(s): {_counts(erased)}.")
+    print("Not removed: log files, and alert emails already in your mailbox.")
+    for path in failed:
+        print(f"Could not delete: {path}", file=sys.stderr)
+    return 1 if failed else 0
+
+
+def _counts(paths: list) -> str:
+    counts = Counter(file_kind(path) for path in paths)
+    return ", ".join(f"{kind}: {n}" for kind, n in sorted(counts.items())) or "none"
 
 
 def cmd_test_email(_args: argparse.Namespace) -> int:
@@ -115,6 +153,9 @@ def cmd_run(_args: argparse.Namespace) -> int:
     )
     poll_thread.start()
 
+    banner = Banner(store)  # after the disarm above: never shows a stale state
+    banner.start()
+
     from spy.tray import run_tray
 
     try:
@@ -131,6 +172,7 @@ def cmd_run(_args: argparse.Namespace) -> int:
             except KeyboardInterrupt:
                 pass
     finally:
+        banner.stop()
         health.stop()
         log.info("spy stopped")
     return 0
@@ -150,6 +192,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("status", help="Show current armed/disarmed state").set_defaults(
         func=cmd_status
     )
+    erase_parser = sub.add_parser(
+        "erase", help="Delete queued alerts, screenshots and leftover files"
+    )
+    erase_parser.add_argument(
+        "--all", action="store_true", required=True, help="Erase everything stored"
+    )
+    erase_parser.set_defaults(func=cmd_erase)
     sub.add_parser("test-email", help="Send a test email to verify SMTP config").set_defaults(
         func=cmd_test_email
     )

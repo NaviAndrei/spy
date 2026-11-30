@@ -1,15 +1,13 @@
 """Spike S4: time 50 full multi-monitor screenshots using spy's own capture code.
 
 Run from the repository root: python -m spikes.s4_screenshot
-Each image is deleted at once; only sizes and timings are printed.
+Images stay in memory; only sizes and timings are printed.
 """
 from __future__ import annotations
 
 import math
 import statistics
-import tempfile
 import time
-from pathlib import Path
 
 import mss
 
@@ -34,16 +32,13 @@ def main() -> int:
     times: list[float] = []
     sizes: list[int] = []
     cpu_before = time.process_time()
-    with tempfile.TemporaryDirectory() as folder:
-        for number in range(RUNS):
-            path = Path(folder) / f"{number}.png"
-            started = time.perf_counter()
-            result = take_screenshot(path)
-            elapsed = (time.perf_counter() - started) * 1000
-            if result is not None:
-                times.append(elapsed)
-                sizes.append(path.stat().st_size)
-                path.unlink()
+    for _ in range(RUNS):
+        started = time.perf_counter()
+        result = take_screenshot()  # PNG bytes, never written to disk
+        elapsed = (time.perf_counter() - started) * 1000
+        if result is not None:
+            times.append(elapsed)
+            sizes.append(len(result))
     cpu_ms = (time.process_time() - cpu_before) * 1000 / RUNS
     print(f"succeeded: {len(times)}/{RUNS}")
     if not times:

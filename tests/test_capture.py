@@ -25,15 +25,13 @@ def test_each_alert_looks_up_the_location_again(monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="needs a Windows display")
-def test_screenshot_uses_no_deprecated_call(tmp_path, monkeypatch):
+def test_screenshot_uses_no_deprecated_call(monkeypatch):
     # A blank 2x2 frame stands in for the screen, so nothing on it is captured.
     frame = SimpleNamespace(rgb=bytes(12), size=(2, 2))
     monkeypatch.setattr(mss.MSS, "grab", lambda _self, _monitor: frame)
-    out = tmp_path / "shot.png"
-
     with warnings.catch_warnings(record=True) as seen:
         warnings.simplefilter("always")
-        result = capture.take_screenshot(out)
+        result = capture.take_screenshot()
 
     assert [str(w.message) for w in seen if w.category is DeprecationWarning] == []
-    assert result == out and out.is_file()
+    assert result.startswith(b"\x89PNG")

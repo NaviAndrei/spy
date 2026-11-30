@@ -4,7 +4,6 @@ from __future__ import annotations
 import smtplib
 import ssl
 from email.message import EmailMessage
-from pathlib import Path
 
 from spy.capture import AlertDetails
 from spy.config import EmailConfig
@@ -16,7 +15,7 @@ SMTP_PORT = 587
 def build_message(
     email_cfg: EmailConfig,
     details: AlertDetails,
-    screenshot_path: Path | None,
+    screenshot: bytes | None,
 ) -> EmailMessage:
     msg = EmailMessage()
     msg["Subject"] = f"⚠ spy: activity detected on {details.hostname}"
@@ -31,14 +30,13 @@ def build_message(
         f"Public IP: {details.public_ip}",
         f"Location:  {details.location} (approximate, via IP)",
     ]
-    if screenshot_path is None:
-        body_lines += ["", "(screenshot capture failed)"]
+    if screenshot is None:
+        body_lines += ["", "(no screenshot: capture failed, or it could not be kept)"]
     msg.set_content("\n".join(body_lines))
 
-    if screenshot_path is not None and screenshot_path.is_file():
-        data = screenshot_path.read_bytes()
+    if screenshot is not None:
         msg.add_attachment(
-            data, maintype="image", subtype="png", filename=screenshot_path.name
+            screenshot, maintype="image", subtype="png", filename="screenshot.png"
         )
 
     return msg
@@ -47,9 +45,9 @@ def build_message(
 def send_alert(
     email_cfg: EmailConfig,
     details: AlertDetails,
-    screenshot_path: Path | None,
+    screenshot: bytes | None,
 ) -> None:
-    msg = build_message(email_cfg, details, screenshot_path)
+    msg = build_message(email_cfg, details, screenshot)
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as smtp:
         smtp.starttls(context=ssl.create_default_context())
         smtp.login(email_cfg.sender, email_cfg.app_password)

@@ -2,15 +2,18 @@ import json
 import logging
 import sys
 import threading
+import time
+from datetime import datetime
+from pathlib import Path
 
 import pytest
 
-from spy import service
+from spy import logging_setup, service
 from spy.capture import AlertDetails
 from spy.config import ConfigError, load_config
 from spy.health import STALE_AFTER_SECONDS, HealthReporter, read_health
-from spy.logging_setup import setup_logging
-from spy.outbox import Outbox
+from spy.logging_setup import LOG_RETENTION_SECONDS, expire_logs, setup_logging
+from spy.outbox import RECORD_RETENTION_SECONDS, Outbox
 from spy.state import StateStore
 
 
@@ -149,3 +152,79 @@ def test_log_level_config(tmp_path, level, expected):
             load_config(path)
     else:
         assert load_config(path).logging.level == expected
+
+
+DAY = 86400.0
+
+
+def log_line(ts, msg):
+    stamp = datetime.fromtimestamp(ts).astimezone().isoformat(timespec="milliseconds")
+    return json.dumps({"ts": stamp, "msg": msg}) + "\n"
+
+
+def messages(path):
+    return [entry["msg"] for entry in entries(path)]
+
+
+def test_log_lines_older_than_30_days_are_dropped(log_file):
+    assert LOG_RETENTION_SECONDS == RECORD_RETENTION_SECONDS == 30 * DAY
+    now = time.time()
+    backup, gone = Path(f"{log_file}.1"), Path(f"{log_file}.2")
+    log_file.write_text(log_line(now - 31 * DAY, "old") + "half a line\n"
+                        + log_line(now - 29 * DAY, "recent"))
+    backup.write_text(log_line(now - 40 * DAY, "older") + log_line(now - DAY, "yesterday"))
+    gone.write_text(log_line(now - 50 * DAY, "ancient"))
+
+    expire_logs(now)
+    logging.getLogger("spy.test").info("written afterwards")
+
+    assert messages(log_file) == ["recent", "written afterwards"]
+    assert messages(backup) == ["yesterday"]
+    assert not gone.exists()
+    assert list(log_file.parent.glob("*.tmp")) == []
+
+
+def test_a_line_expires_at_exactly_30_days(log_file):
+    now = float(int(time.time()))  # the stamp keeps milliseconds only
+    log_file.write_text(log_line(now - 30 * DAY + 1, "just inside"))
+    expire_logs(now)
+    assert messages(log_file) == ["just inside"]
+    expire_logs(now + 1)
+    assert not log_file.exists()
+
+
+def test_recent_logs_are_not_rewritten(log_file, monkeypatch):
+    logging.getLogger("spy.test").info("fresh")
+    monkeypatch.setattr(logging_setup, "_keep_lines_since", lambda *a: pytest.fail("rewritten"))
+    expire_logs(time.time())
+    assert messages(log_file) == ["fresh"]
+
+
+def test_log_that_cannot_be_rewritten_is_reported_once_and_retried(log_file, monkeypatch):
+    now = time.time()
+    log_file.write_text(log_line(now - 31 * DAY, "old") + log_line(now, "recent"))
+
+    def locked(*_args):
+        raise PermissionError("in use")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(logging_setup.os, "replace", locked)
+        expire_logs(now)
+        expire_logs(now)
+
+    assert messages(log_file) == ["old", "recent", "Cannot remove old log lines: PermissionError"]
+    assert list(log_file.parent.glob("*.tmp")) == []
+    expire_logs(now)
+    assert "old" not in messages(log_file)
+
+
+def test_watcher_expires_logs_with_the_queue(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(service, "expire_logs", calls.append)
+    store = StateStore(tmp_path / "state.json")
+    watcher = service.Watcher(None, store, None, Outbox(tmp_path / "pending"))
+
+    for now in (1000.0, 1030.0, 1060.0):
+        watcher.step(now)
+
+    assert calls == [1000.0, 1060.0]

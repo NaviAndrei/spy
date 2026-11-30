@@ -7,7 +7,9 @@ pystray requires on some platforms).
 from __future__ import annotations
 
 import logging
+import threading
 
+from spy.banner import TOOLTIP_ARMED, TOOLTIP_DISARMED
 from spy.state import StateStore
 
 log = logging.getLogger("spy.tray")
@@ -56,5 +58,18 @@ def run_tray(store: StateStore) -> None:
         Item("Quit", on_quit),
     )
 
-    icon = pystray.Icon("spy", _make_icon_image(), "spy", menu)
-    icon.run()
+    def tooltip() -> str:
+        return TOOLTIP_ARMED if is_armed() else TOOLTIP_DISARMED
+
+    icon = pystray.Icon("spy", _make_icon_image(), tooltip(), menu)
+    stopped = threading.Event()
+
+    def follow_state() -> None:  # the CLI can arm and disarm too
+        while not stopped.wait(1.0):
+            icon.title = tooltip()
+
+    threading.Thread(target=follow_state, name="tooltip", daemon=True).start()
+    try:
+        icon.run()
+    finally:
+        stopped.set()

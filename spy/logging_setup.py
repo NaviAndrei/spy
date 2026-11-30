@@ -1,5 +1,8 @@
 """Application logging: rotating JSON-lines file plus crash capture.
 
+Files rotate by size, and lines older than 30 days are dropped by
+`expire_logs`, so only while spy is running.
+
 Only `spy run` calls this. Windows can't rename a log file another process
 holds open, so a single writer keeps rotation working. Console output is
 added only when there is a console (`pythonw` has no stderr).
@@ -8,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import sys
 import threading
@@ -21,6 +25,7 @@ from spy.config import app_data_dir
 
 MAX_BYTES = 1_000_000
 BACKUP_COUNT = 5
+LOG_RETENTION_SECONDS = 30 * 86400.0
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _STANDARD_ATTRS = frozenset(vars(logging.makeLogRecord({}))) | {"message", "asctime"}
@@ -73,6 +78,75 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry)
 
 
+class ExpiringFileHandler(RotatingFileHandler):
+    """Rotates by size and, on request, drops lines past their retention time."""
+
+    _expiry_failing = False
+
+    def expire(self, now: float) -> None:
+        cutoff = now - LOG_RETENTION_SECONDS
+        current = Path(self.baseFilename)
+        backups = [Path(f"{current}.{n}") for n in range(1, self.backupCount + 1)]
+        failure = None
+        self.acquire()  # no line may be written while the file is replaced
+        try:
+            for path in [current, *backups]:
+                try:
+                    if not _starts_before(path, cutoff):
+                        continue
+                    if path == current and self.stream is not None:
+                        self.stream.close()
+                        self.stream = None  # the next line reopens it
+                    _keep_lines_since(path, cutoff)
+                except OSError as e:
+                    failure = e  # for example held open by another program
+        finally:
+            self.release()
+        if failure is not None and not self._expiry_failing:
+            logging.getLogger("spy.logging").warning(
+                "Cannot remove old log lines: %s", type(failure).__name__
+            )
+        self._expiry_failing = failure is not None
+
+
+def _is_newer(line: bytes, cutoff: float) -> bool:
+    try:
+        return datetime.fromisoformat(json.loads(line)["ts"]).timestamp() > cutoff
+    except (ValueError, KeyError, TypeError):
+        return False  # unknown age: treat as old
+
+
+def _starts_before(path: Path, cutoff: float) -> bool:
+    """Lines are appended in time order, so the first one is the oldest."""
+    try:
+        with path.open("rb") as stream:
+            first = stream.readline()
+    except FileNotFoundError:
+        return False
+    return bool(first) and not _is_newer(first, cutoff)
+
+
+def _keep_lines_since(path: Path, cutoff: float) -> None:
+    kept = [x for x in path.read_bytes().splitlines(keepends=True) if _is_newer(x, cutoff)]
+    if not kept:
+        path.unlink()
+        return
+    tmp = Path(f"{path}.tmp")
+    try:
+        tmp.write_bytes(b"".join(kept))
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def expire_logs(now: float) -> None:
+    """Apply retention to the log this process writes. Does nothing in commands
+    that don't log, so there is only ever one writer."""
+    for handler in logging.getLogger().handlers:
+        if isinstance(handler, ExpiringFileHandler):
+            handler.expire(now)
+
+
 def setup_logging(log_path: Path | None = None) -> None:
     """Attach handlers and crash hooks. A log file that can't be opened never
     stops the app."""
@@ -82,7 +156,7 @@ def setup_logging(log_path: Path | None = None) -> None:
 
     try:
         log_path.parent.mkdir(parents=True, exist_ok=True)
-        file_handler = RotatingFileHandler(
+        file_handler = ExpiringFileHandler(
             log_path, maxBytes=MAX_BYTES, backupCount=BACKUP_COUNT, encoding="utf-8"
         )
         file_handler.setFormatter(JsonFormatter(uuid.uuid4().hex[:8]))
