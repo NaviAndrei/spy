@@ -14,8 +14,10 @@ screenshot of what's on screen.
 - Click **Arm** in the tray (or run `python -m spy arm`) before you walk away.
 - Input in the first **10 seconds** after arming is ignored, so you can step
   away.
-- Later input is captured at once and emailed **10 seconds** afterwards, unless
-  you disarm first. Disarming needs no password, so an intruder who notices
+- Later input is captured at once. The screenshot is stored first; the IP
+  location is looked up afterwards (given up after 6 seconds), and mail is sent
+  separately, so a slow network does not delay the next screenshot.
+- The alert is emailed **10 seconds** after capture, unless you disarm first. Disarming needs no password, so an intruder who notices
   the tray icon in time can cancel it too. Set `alert_delay_seconds = 0` to
   send immediately.
 - If sending fails (for example offline), the alert and its screenshot stay

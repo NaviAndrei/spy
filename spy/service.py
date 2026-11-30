@@ -1,19 +1,22 @@
-"""Main background loop: while armed, watch for new activity and alert.
+"""Main background loops: while armed, watch for new activity and alert.
 
-`Watcher.step` does one pass with an explicit `now`, so arming delay,
-cancellation, cooldown and retries can be unit-tested with a FakeDetector
-and temp directories, without real OS or network calls.
+Two threads share the queue. The `Watcher` detects input, stores a screenshot at
+once and handles cancelling; it never touches the network. The `Sender` looks up
+the location, sends mail and expires old data, so a stalled network cannot delay
+the next screenshot or a disarm.
 
-An alert goes through two stages: it is captured and stored in the outbox as
-soon as activity is seen, then sent after `alert_delay_seconds` unless spy is
-disarmed first.
+An alert is captured and stored as soon as activity is seen, then released after
+`alert_delay_seconds` unless spy is disarmed first. Each class has a `step` with
+an explicit `now`, so it can be tested without real OS or network calls.
 """
 from __future__ import annotations
 
 import logging
+import threading
 import time
+from collections.abc import Callable
 
-from spy.capture import gather_details, take_screenshot
+from spy.capture import local_details, locate, take_screenshot
 from spy.config import Config
 from spy.detector import Detector
 from spy.health import HealthReporter
@@ -34,16 +37,13 @@ class Watcher:
         store: StateStore,
         cfg: Config,
         outbox: Outbox,
-        health: HealthReporter | None = None,
     ):
         self.detector = detector
         self.store = store
         self.cfg = cfg
         self.outbox = outbox
-        self.health = health
         self._armed_since: float | None = None  # None while disarmed
         self._held: PendingAlert | None = None  # detected, still cancellable
-        self._next_purge = 0.0  # so the first step purges
 
     def step(self, now: float) -> None:
         state = self.store.load()
@@ -60,13 +60,11 @@ class Watcher:
             ):
                 self._held = self._capture(now)
             if self._held is not None and now >= self._held.next_attempt_ts:
-                self._held = None  # past the point of cancelling
+                # Past the point of cancelling. Only this thread releases, and
+                # only after seeing spy still armed.
+                self.outbox.release(self._held.alert_id)
+                self._held = None
                 self.store.record_alert(now)
-        if now >= self._next_purge:  # before sending: never send expired data
-            self._next_purge = now + PURGE_INTERVAL_SECONDS
-            self.outbox.purge(now)
-            expire_logs(now)
-        self._send_one_due(now)
 
     def _on_disarmed(self) -> None:
         if self._held is not None:
@@ -86,10 +84,16 @@ class Watcher:
 
     def _capture(self, now: float) -> PendingAlert:
         log.info("Activity detected, capturing alert")
-        details = gather_details()
+        details = local_details()
         screenshot = take_screenshot()
+        # Stored before anything touches the network.
         alert = self.outbox.add(
-            details, screenshot, now, not_before=now + self.cfg.alert.alert_delay_seconds
+            details,
+            screenshot,
+            now,
+            not_before=now + self.cfg.alert.alert_delay_seconds,
+            cancellable=True,
+            needs_location=True,
         )
         log.info(
             "Alert stored",
@@ -97,10 +101,49 @@ class Watcher:
         )
         return alert
 
+
+class Sender:
+    """Everything slow. Starts nothing new once `stop` is set."""
+
+    def __init__(
+        self,
+        cfg: Config,
+        outbox: Outbox,
+        health: HealthReporter | None = None,
+        stop: threading.Event | None = None,
+    ):
+        self.cfg = cfg
+        self.outbox = outbox
+        self.health = health
+        self.stop = stop or threading.Event()
+        self._next_purge = 0.0  # so the first step purges
+
+    def step(self, now: float) -> None:
+        if now >= self._next_purge:  # before sending: never send expired data
+            self._next_purge = now + PURGE_INTERVAL_SECONDS
+            self.outbox.purge(now)
+            expire_logs(now)
+        if not self.stop.is_set():
+            self._locate_one()
+        if not self.stop.is_set():
+            self._send_one_due(now)
+
+    def _locate_one(self) -> None:
+        alert = self.outbox.awaiting_location()
+        if alert is None:
+            return
+        details = None
+        try:
+            details = locate(self.outbox.details(alert))
+        except UnreadableAlert:
+            pass  # sending will report it and set it aside
+        finally:  # whatever happened, the alert must not wait for ever
+            self.outbox.set_location(alert.alert_id, details)
+
     def _send_one_due(self, now: float) -> None:
-        """At most one per step, so a backlog never stalls detection for long."""
+        """At most one per step, so new alerts get their location in between."""
         alert = self.outbox.next_due(now)
-        if alert is None or (self._held and alert.alert_id == self._held.alert_id):
+        if alert is None:
             return
         ctx = {"alert_id": alert.alert_id, "attempt": alert.attempts + 1}
         try:
@@ -127,26 +170,55 @@ class Watcher:
             self.health.record_send(sent)
 
 
+def _repeat(
+    name: str,
+    step: Callable[[float], None],
+    interval: float,
+    stop: threading.Event,
+    before: Callable[[], None] | None = None,
+) -> None:
+    """Call `step` until `stop` is set. A failing step is logged and retried."""
+    log.info("%s started", name)
+    failing = False
+    while not stop.is_set():
+        if before is not None:
+            before()
+        try:
+            step(time.time())
+        except Exception:
+            if not failing:  # once, not on every poll
+                log.exception("%s step failed", name)
+            failing = True
+        else:
+            failing = False
+        stop.wait(interval)
+
+
 def run_forever(
     detector: Detector,
     store: StateStore,
     cfg: Config,
     outbox: Outbox,
     health: HealthReporter | None = None,
+    stop: threading.Event | None = None,
 ) -> None:
-    """Poll indefinitely. A failing step is logged and retried."""
-    watcher = Watcher(detector, store, cfg, outbox, health)
-    log.info("Watcher started")
-    failing = False
-    while True:
-        if health is not None:
-            health.beat()
-        try:
-            watcher.step(time.time())
-        except Exception:
-            if not failing:  # once, not on every poll
-                log.exception("Watcher step failed")
-            failing = True
-        else:
-            failing = False
-        time.sleep(cfg.detector.poll_interval_seconds)
+    """Watch on this thread and send on another, until `stop` is set.
+
+    The sender is a daemon thread and is never joined: a stalled network call
+    cannot hold up Quit. An alert cut off that way stays queued.
+    """
+    stop = stop or threading.Event()
+    interval = cfg.detector.poll_interval_seconds
+    watcher = Watcher(detector, store, cfg, outbox)
+    sender = Sender(cfg, outbox, health, stop)
+    threading.Thread(
+        target=_repeat,
+        args=("Sender", sender.step, interval, stop),
+        name="sender",
+        daemon=True,
+    ).start()
+    try:
+        _repeat("Watcher", watcher.step, interval, stop,
+                before=None if health is None else health.beat)
+    finally:
+        stop.set()  # without a watcher there is nothing left to send for

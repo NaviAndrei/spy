@@ -14,7 +14,6 @@ from spy.config import ConfigError, load_config
 from spy.health import STALE_AFTER_SECONDS, HealthReporter, read_health
 from spy.logging_setup import LOG_RETENTION_SECONDS, expire_logs, setup_logging
 from spy.outbox import RECORD_RETENTION_SECONDS, Outbox
-from spy.state import StateStore
 
 
 @pytest.fixture
@@ -105,9 +104,8 @@ def test_failed_send_is_logged_without_leaking_addresses(log_file, tmp_path, mon
     outbox = Outbox(tmp_path / "pending")
     alert = outbox.add(AlertDetails("t", "h", "ip", "loc"), None, now=1.0, not_before=1.0)
     cfg = type("Cfg", (), {"email": None})()
-    store = StateStore(tmp_path / "state.json")
 
-    service.Watcher(None, store, cfg, outbox).step(1000.0)
+    service.Sender(cfg, outbox).step(1000.0)
 
     [failure] = entries(log_file)
     assert failure["level"] == "ERROR"
@@ -218,13 +216,12 @@ def test_log_that_cannot_be_rewritten_is_reported_once_and_retried(log_file, mon
     assert "old" not in messages(log_file)
 
 
-def test_watcher_expires_logs_with_the_queue(tmp_path, monkeypatch):
+def test_sender_expires_logs_with_the_queue(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(service, "expire_logs", calls.append)
-    store = StateStore(tmp_path / "state.json")
-    watcher = service.Watcher(None, store, None, Outbox(tmp_path / "pending"))
+    sender = service.Sender(None, Outbox(tmp_path / "pending"))
 
     for now in (1000.0, 1030.0, 1060.0):
-        watcher.step(now)
+        sender.step(now)
 
     assert calls == [1000.0, 1060.0]

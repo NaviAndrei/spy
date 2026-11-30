@@ -30,7 +30,8 @@ def test_run_starts_disarmed_even_if_left_armed(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "load_config", lambda: cfg)
     monkeypatch.setattr(cli, "_store", lambda: store)
     monkeypatch.setattr(cli, "get_default_detector", lambda: None)
-    monkeypatch.setattr(cli, "run_forever", lambda *a: None)
+    watcher_args = []
+    monkeypatch.setattr(cli, "run_forever", lambda *a: watcher_args.append(a))
     monkeypatch.setattr(
         spy.tray, "run_tray", lambda s: armed_at_tray_start.append(s.load().armed)
     )
@@ -53,6 +54,7 @@ def test_run_starts_disarmed_even_if_left_armed(tmp_path, monkeypatch):
     assert banner_calls == [("start", False), ("stop", None)]
     assert store.load().last_alert_ts == 123.0
     assert read_health(tmp_path / "spy" / "health.json").heartbeat_ts == 0.0
+    assert watcher_args[0][5].is_set()  # Quit told watcher and sender to stop
 
 
 @pytest.fixture

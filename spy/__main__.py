@@ -181,9 +181,10 @@ def _watch() -> int:
 
     # Poll loop runs on a background thread; tray (if available) owns the
     # main thread, since some tray backends require that.
+    stop = threading.Event()
     poll_thread = threading.Thread(
         target=run_forever,
-        args=(detector, store, cfg, Outbox(default_outbox_path()), health),
+        args=(detector, store, cfg, Outbox(default_outbox_path()), health, stop),
         name="watcher",
         daemon=True,
     )
@@ -208,6 +209,8 @@ def _watch() -> int:
             except KeyboardInterrupt:
                 pass
     finally:
+        stop.set()
+        poll_thread.join(timeout=2)  # no heartbeat after health.stop()
         banner.stop()
         health.stop()
         log.info("spy stopped")

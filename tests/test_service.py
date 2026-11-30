@@ -1,3 +1,7 @@
+import threading
+import time
+from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -31,7 +35,8 @@ def mail(monkeypatch):
     mail = Mail()
 
     monkeypatch.setattr(service, "send_alert", mail)
-    monkeypatch.setattr(service, "gather_details", lambda: DETAILS)
+    monkeypatch.setattr(service, "local_details", lambda: DETAILS)
+    monkeypatch.setattr(service, "locate", lambda details: details)
     monkeypatch.setattr(service, "take_screenshot", lambda: b"png")
     return mail
 
@@ -48,6 +53,18 @@ def outbox(tmp_path):
     return Outbox(tmp_path / "pending")
 
 
+class Agent:
+    """Both threads' work, one after the other, so time stays under control."""
+
+    def __init__(self, store, cfg, outbox, detector):
+        self.watcher = service.Watcher(detector, store, cfg, outbox)
+        self.sender = service.Sender(cfg, outbox)
+
+    def step(self, now):
+        self.watcher.step(now)
+        self.sender.step(now)
+
+
 def make_watcher(store, outbox, arm_delay=0.0, alert_delay=0.0):
     cfg = Config(
         email=EmailConfig(sender="a@example.com", app_password="x", recipient="a@example.com"),
@@ -60,7 +77,7 @@ def make_watcher(store, outbox, arm_delay=0.0, alert_delay=0.0):
         path=Path("config.toml"),
     )
     detector = FakeDetector(0.0)
-    watcher = service.Watcher(detector, store, cfg, outbox)
+    watcher = Agent(store, cfg, outbox, detector)
     watcher.step(ARMED_AT)
     return watcher, detector
 
@@ -141,7 +158,7 @@ def test_held_alert_survives_a_restart(mail, store, outbox):
     watcher.step(1002.0)
 
     store.disarm()  # what `run` does at startup, before the new watcher exists
-    restarted, _ = make_watcher(store, outbox, alert_delay=10)
+    restarted, _ = make_watcher(store, Outbox(outbox.directory), alert_delay=10)
     restarted.step(1020.0)
     assert mail.sent == [b"png"]
 
@@ -208,11 +225,223 @@ def test_a_failing_step_does_not_stop_the_watcher(monkeypatch, caplog):
         raise KeyboardInterrupt  # ends the endless loop
 
     monkeypatch.setattr(service.Watcher, "step", step)
-    monkeypatch.setattr(service.time, "sleep", lambda _s: None)
-    cfg = type("Cfg", (), {"detector": DetectorConfig()})()
+    monkeypatch.setattr(service.Sender, "step", lambda _self, _now: None)
+    cfg = type("Cfg", (), {"detector": DetectorConfig(poll_interval_seconds=0.01)})()
 
     with pytest.raises(KeyboardInterrupt):
         service.run_forever(None, None, cfg, None)
 
     assert len(calls) == 3
     assert caplog.text.count("Watcher step failed") == 1
+
+
+def test_a_failing_step_is_retried_until_stopped(caplog):
+    calls, stop = [], threading.Event()
+
+    def step(_now):
+        calls.append(1)
+        if len(calls) < 3:
+            raise OSError("disk full")
+        stop.set()
+
+    service._repeat("Sender", step, 0.0, stop)
+
+    assert len(calls) == 3
+    assert caplog.text.count("Sender step failed") == 1
+
+
+# FR-13: the screenshot first, and nothing slow on the detection loop.
+
+
+class Stalled:
+    """A network call that does not answer until the test lets it."""
+
+    def __init__(self, answer=lambda *args: None):
+        self.answer = answer
+        self.entered = threading.Event()
+        self.let_go = threading.Event()
+
+    def __call__(self, *args):
+        self.entered.set()
+        self.let_go.wait(10)
+        return self.answer(*args)
+
+
+@contextmanager
+def stalled_step(sender, now, call):
+    """Run one sender step on its own thread, stopped inside `call`."""
+    thread = threading.Thread(target=sender.step, args=(now,), daemon=True)
+    thread.start()
+    try:
+        assert call.entered.wait(5), "the sender never made the call"
+        yield
+    finally:
+        call.let_go.set()
+        thread.join(5)
+    assert not thread.is_alive()
+
+
+def test_screenshot_is_stored_before_any_network_call(
+    mail, store, outbox, monkeypatch
+):
+    monkeypatch.setattr(service, "locate", lambda _d: pytest.fail("looked up"))
+    monkeypatch.setattr(service, "send_alert", lambda *a: pytest.fail("sent"))
+    agent, detector = make_watcher(store, outbox)
+    detector.bump(1001.0)
+
+    agent.watcher.step(1002.0)
+
+    [alert] = outbox.pending()
+    assert outbox.screenshot(alert.alert_id) == b"png"
+
+
+@pytest.mark.parametrize(
+    "name, answer", [("locate", lambda details: details), ("send_alert", lambda *a: None)]
+)
+def test_new_screenshot_is_stored_while_the_network_hangs(
+    mail, store, outbox, monkeypatch, name, answer
+):
+    call = Stalled(answer)
+    monkeypatch.setattr(service, name, call)
+    agent, detector = make_watcher(store, outbox)
+    detector.bump(1001.0)
+    agent.watcher.step(1002.0)
+
+    with stalled_step(agent.sender, 1002.0, call):
+        detector.bump(1070.0)  # past the cooldown
+        agent.watcher.step(1071.0)
+        assert len(outbox.pending()) == 2
+
+
+def test_alert_is_not_sent_before_its_lookup_ends(mail, store, outbox, monkeypatch):
+    lookup = Stalled(lambda details: details)
+    monkeypatch.setattr(service, "locate", lookup)
+    agent, detector = make_watcher(store, outbox)
+    detector.bump(1001.0)
+    agent.watcher.step(1002.0)
+
+    with stalled_step(agent.sender, 1002.0, lookup):
+        assert outbox.next_due(5000.0) is None
+        assert mail.sent == []
+
+    assert mail.sent == [b"png"]
+
+
+def test_sender_leaves_an_alert_that_can_still_be_cancelled(mail, store, outbox):
+    agent, detector = make_watcher(store, outbox, alert_delay=10)
+    detector.bump(1001.0)
+    agent.watcher.step(1002.0)
+
+    agent.sender.step(1030.0)  # past the delay, before the watcher has looked
+    assert mail.sent == []
+
+    store.disarm()
+    agent.step(1030.0)
+    assert mail.sent == []
+    assert list(outbox.directory.iterdir()) == []
+
+
+def test_cancel_during_the_lookup_leaves_nothing(mail, store, outbox, monkeypatch):
+    lookup = Stalled(lambda details: replace(details, public_ip="203.0.113.9"))
+    monkeypatch.setattr(service, "locate", lookup)
+    agent, detector = make_watcher(store, outbox, alert_delay=10)
+    detector.bump(1001.0)
+    agent.watcher.step(1002.0)
+
+    with stalled_step(agent.sender, 1002.0, lookup):
+        store.disarm()
+        agent.watcher.step(1003.0)
+
+    assert mail.sent == []
+    assert list(outbox.directory.iterdir()) == []
+
+
+def test_location_is_stored_encrypted_and_sent(mail, store, outbox, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        service, "locate", lambda d: replace(d, public_ip="203.0.113.9")
+    )
+    monkeypatch.setattr(service, "send_alert", lambda _c, d, _s: sent.append(d))
+    agent, detector = make_watcher(store, outbox, alert_delay=10)
+    detector.bump(1001.0)
+    agent.step(1002.0)
+
+    stored = b"".join(p.read_bytes() for p in outbox.directory.iterdir())
+    assert b"203.0.113.9" not in stored
+    [alert] = outbox.pending()
+    assert outbox.details(alert).public_ip == "203.0.113.9"
+
+    agent.step(1012.0)
+    assert [d.public_ip for d in sent] == ["203.0.113.9"]
+
+
+def test_restart_before_the_lookup_sends_without_it(
+    mail, store, outbox, monkeypatch
+):
+    monkeypatch.setattr(service, "locate", lambda _d: pytest.fail("looked up"))
+    agent, detector = make_watcher(store, outbox)
+    detector.bump(1001.0)
+    agent.watcher.step(1002.0)
+
+    restarted = Outbox(outbox.directory)
+    service.Sender(agent.sender.cfg, restarted).step(1020.0)
+
+    assert mail.sent == [b"png"]
+
+
+def test_a_lookup_that_raises_does_not_hold_the_alert_back(
+    mail, store, outbox, monkeypatch
+):
+    def broken(_details):
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(service, "locate", broken)
+    agent, detector = make_watcher(store, outbox)
+    detector.bump(1001.0)
+    agent.watcher.step(1002.0)
+
+    with pytest.raises(RuntimeError):
+        agent.sender.step(1002.0)
+    agent.sender.step(1003.0)
+
+    assert mail.sent == [b"png"]
+
+
+def test_sender_starts_nothing_once_stopped(mail, outbox, monkeypatch):
+    monkeypatch.setattr(service, "locate", lambda _d: pytest.fail("looked up"))
+    outbox.add(DETAILS, b"png", now=1.0, not_before=1.0, needs_location=True)
+    outbox.add(DETAILS, b"png", now=1.0, not_before=1.0)
+    stop = threading.Event()
+    stop.set()
+
+    service.Sender(None, outbox, stop=stop).step(1000.0)
+
+    assert mail.sent == []
+
+
+def test_stop_does_not_wait_for_a_stalled_send(mail, store, outbox, monkeypatch):
+    send = Stalled()
+    monkeypatch.setattr(service, "send_alert", send)
+    store.disarm()
+    now = time.time()  # the real threads use the real clock
+    outbox.add(DETAILS, b"png", now=now, not_before=now)
+    cfg = type("Cfg", (), {"email": None, "detector": DetectorConfig(0.01)})()
+    stop = threading.Event()
+    watcher = threading.Thread(
+        target=service.run_forever,
+        args=(FakeDetector(0.0), store, cfg, outbox, None, stop),
+        daemon=True,
+    )
+    watcher.start()
+    try:
+        assert send.entered.wait(5)
+        [sender] = [t for t in threading.enumerate() if t.name == "sender"]
+        stop.set()
+        watcher.join(2)
+        assert not watcher.is_alive()
+        assert sender.daemon and sender.is_alive()  # stuck, and holding up nothing
+        assert len(outbox.pending()) == 1  # still queued for the next start
+    finally:
+        send.let_go.set()
+    sender.join(5)
+    assert not sender.is_alive()

@@ -9,14 +9,12 @@ import pytest
 
 from spy import protect, service
 from spy.capture import AlertDetails
-from spy.config import DetectorConfig
 from spy.outbox import (
     RECORD_RETENTION_SECONDS,
     SCREENSHOT_RETENTION_SECONDS,
     Outbox,
     UnreadableAlert,
 )
-from spy.state import StateStore
 
 DETAILS = AlertDetails("2026-11-29 12:00:00", "SECRET-HOST", "203.0.113.7", "Cityname, RO")
 SHOT = b"\x89PNG screen content"
@@ -80,9 +78,8 @@ def test_undecryptable_details_are_set_aside_not_sent(outbox, monkeypatch, prote
         outbox.details(loaded)
 
     monkeypatch.setattr(service, "send_alert", lambda *a: pytest.fail("sent"))
-    cfg = type("Cfg", (), {"email": None, "detector": DetectorConfig()})()
-    state = StateStore(outbox.directory.parent / "state.json")
-    service.Watcher(None, state, cfg, outbox).step(1001.0)
+    cfg = type("Cfg", (), {"email": None})()
+    service.Sender(cfg, outbox).step(1001.0)
 
     assert names(outbox) == [f"{alert.alert_id}.bad"]
 
@@ -236,19 +233,18 @@ def test_a_file_that_cannot_be_deleted_does_not_stop_the_purge(outbox, monkeypat
     assert not (outbox.directory / f"{second.alert_id}.shot").exists()
 
 
-def test_watcher_purges_before_sending_and_not_on_every_poll(outbox, monkeypatch):
+def test_sender_purges_before_sending_and_not_on_every_poll(outbox, monkeypatch):
     sent = []
     monkeypatch.setattr(service, "send_alert", lambda _c, _d, shot: sent.append(shot))
     outbox.add(DETAILS, SHOT, now=0.0, not_before=0.0)
     cfg = type("Cfg", (), {"email": None})()
-    store = StateStore(outbox.directory.parent / "state.json")
-    watcher = service.Watcher(None, store, cfg, outbox)
+    sender = service.Sender(cfg, outbox)
 
-    watcher.step(8 * DAY)  # disarmed, as after a restart
+    sender.step(8 * DAY)  # as after a restart
 
     assert sent == [None]
     purges = []
     monkeypatch.setattr(outbox, "purge", purges.append)
     for offset in (1, 30, 59, 60, 61):
-        watcher.step(8 * DAY + offset)
+        sender.step(8 * DAY + offset)
     assert purges == [8 * DAY + 60]

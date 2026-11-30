@@ -4,12 +4,17 @@ from __future__ import annotations
 import logging
 import platform
 import socket
+import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import requests
 
 log = logging.getLogger("spy.capture")
+
+# Longest an alert waits for its location. The `timeout` of requests limits each
+# connect and read, not the whole call, and not the DNS lookup.
+LOOKUP_DEADLINE_SECONDS = 6.0
 
 
 @dataclass(frozen=True)
@@ -20,16 +25,40 @@ class AlertDetails:
     location: str  # e.g. "Bucharest, Romania" or "unavailable"
 
 
-def gather_details() -> AlertDetails:
-    info = _lookup_ip()  # fresh per alert: the laptop may have moved networks
-    city = info.get("city")
-    country = info.get("country")
+def local_details() -> AlertDetails:
+    """What is known without the network. The location is filled in later."""
     return AlertDetails(
         timestamp=time.strftime("%Y-%m-%d %H:%M:%S %Z"),
         hostname=platform.node() or socket.gethostname(),
+        public_ip="unavailable",
+        location="unavailable",
+    )
+
+
+def locate(details: AlertDetails) -> AlertDetails:
+    """`details` with the public IP and location, as far as they can be found."""
+    info = _bounded_lookup()  # fresh per alert: the laptop may have moved networks
+    city = info.get("city")
+    country = info.get("country")
+    return replace(
+        details,
         public_ip=info.get("ip", "unavailable"),
         location=f"{city}, {country}" if city and country else "unavailable",
     )
+
+
+def _bounded_lookup() -> dict:
+    """`_lookup_ip` with a limit on the total time. A call that overruns is left
+    behind on a daemon thread, which cannot hold up the program's exit."""
+    result: list[dict] = []
+    worker = threading.Thread(
+        target=lambda: result.append(_lookup_ip()), name="ip-lookup", daemon=True
+    )
+    worker.start()
+    worker.join(LOOKUP_DEADLINE_SECONDS)
+    if worker.is_alive():
+        log.warning("IP lookup gave no answer in time")
+    return result[0] if result else {}
 
 
 def _lookup_ip() -> dict:
@@ -37,10 +66,11 @@ def _lookup_ip() -> dict:
     try:
         resp = requests.get("https://ipinfo.io/json", timeout=4)
         resp.raise_for_status()
-        return resp.json()
+        info = resp.json()
     except (requests.RequestException, ValueError) as e:
         log.warning("IP lookup failed: %s", type(e).__name__)
         return {}
+    return info if isinstance(info, dict) else {}
 
 
 def take_screenshot() -> bytes | None:

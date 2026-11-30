@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -14,7 +15,7 @@ from spy.config import app_data_dir
 log = logging.getLogger("spy.health")
 
 HEARTBEAT_SECONDS = 5.0
-# Generous, because sending an alert blocks the poll loop for a while.
+# Generous: a busy or suspended laptop must not read as a stopped watcher.
 STALE_AFTER_SECONDS = 60.0
 
 
@@ -29,26 +30,32 @@ class Health:
 
 
 class HealthReporter:
-    """Writes the watcher's Health. Write failures are logged, never raised."""
+    """Writes the watcher's Health. Write failures are logged, never raised.
+
+    The watcher and sender threads share one reporter and its temporary file."""
 
     def __init__(self, path: Path):
         self.path = path
         self.health = Health(pid=os.getpid())
         self._write_failed = False
+        self._lock = threading.Lock()
 
     def beat(self, now: float | None = None) -> None:
         now = time.time() if now is None else now
-        if now - self.health.heartbeat_ts >= HEARTBEAT_SECONDS:
-            self.health.heartbeat_ts = now
-            self._write()
+        with self._lock:
+            if now - self.health.heartbeat_ts >= HEARTBEAT_SECONDS:
+                self.health.heartbeat_ts = now
+                self._write()
 
     def record_send(self, ok: bool) -> None:
-        self.health.last_send_ok = ok
-        self._write()
+        with self._lock:
+            self.health.last_send_ok = ok
+            self._write()
 
     def stop(self) -> None:
-        self.health.heartbeat_ts = 0.0
-        self._write()
+        with self._lock:
+            self.health.heartbeat_ts = 0.0
+            self._write()
 
     def _write(self) -> None:
         tmp = self.path.with_suffix(".tmp")
