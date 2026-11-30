@@ -80,9 +80,14 @@ alert if touched" is built for.
    ```
    Edit `%APPDATA%\spy\config.toml`:
    - `email.sender` — the Gmail address the App Password belongs to.
-   - `email.app_password` — the 16-character App Password (spaces are fine).
    - `email.recipient` — where alerts go; defaults to `sender` if left blank.
-5. **Verify email works**:
+5. **Store the App Password encrypted**:
+   ```
+   python -m spy set-password
+   ```
+   Paste or type it at the prompt; nothing is shown. It is kept in
+   `%APPDATA%\spy\smtp.dpapi`, readable only by your Windows account.
+6. **Verify email works**:
    ```
    python -m spy test-email
    ```
@@ -119,13 +124,13 @@ entry off in Task Manager.
 | `python -m spy status`          | Show watcher health, armed state, autostart        |
 | `python -m spy erase --all`     | Delete all queued alerts and screenshots           |
 | `python -m spy test-email`      | Send a one-off test email to verify SMTP config    |
+| `python -m spy set-password`    | Store the Gmail App Password encrypted             |
 
 ## Configuration reference (`config.toml`)
 
 ```toml
 [email]
 sender = "you@gmail.com"
-app_password = "xxxx xxxx xxxx xxxx"   # Gmail App Password
 recipient = ""                          # blank = same as sender
 
 [detector]
@@ -140,8 +145,32 @@ alert_delay_seconds = 10      # time to disarm before the email goes out
 level = "INFO"                # DEBUG, INFO, WARNING or ERROR
 ```
 
-`config.toml` is git-ignored — never commit your real App Password. Only
-`config.example.toml` (with placeholders) is tracked.
+`config.toml` is git-ignored. Only `config.example.toml` (with placeholders) is
+tracked.
+
+## The App Password
+
+`set-password` encrypts it for your Windows account (DPAPI). Another account or
+PC cannot read it, so run the command again after reinstalling Windows. Other
+programs running as you can. `erase --all` does not delete it; delete
+`%APPDATA%\spy\smtp.dpapi` to do that. Restart a running watcher after changing
+it. `status` says how it is kept, never what it is.
+
+**Moving from a plain-text `config.toml`:** earlier versions kept the password
+in an `app_password` line. That still works in v1.1, with a warning, and **stops
+working in v2.0**. To move it:
+
+```
+python -m spy set-password --from-config
+```
+
+This encrypts the value without showing it, then removes the line after you type
+`yes`. It keeps no backup. Removing the line cannot erase old copies on an SSD or
+in a backup, so then revoke that App Password, create a new one and run
+`python -m spy set-password`.
+
+If `status` says `unreadable`, or the log says the stored password cannot be
+used, run `set-password` again. spy does not fall back to `config.toml` then.
 
 ## Logs and health
 

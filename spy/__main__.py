@@ -7,21 +7,32 @@ Usage:
     python -m spy status       # watcher health, armed state, last alert, autostart
     python -m spy erase --all  # delete all queued alerts and screenshots
     python -m spy test-email   # send a test email to verify SMTP settings
+    python -m spy set-password # store the Gmail App Password encrypted
 """
 from __future__ import annotations
 
 import argparse
+import getpass
 import logging
 import platform
 import sys
 import threading
 import time
+import warnings
 from collections import Counter
 
-from spy import __version__
+from spy import __version__, vault
 from spy.autostart import shortcut_path
 from spy.banner import Banner
-from spy.config import ConfigError, load_config
+from spy.config import (
+    PLAIN_TEXT_WARNING,
+    ConfigError,
+    find_config,
+    load_config,
+    password_status,
+    plaintext_password,
+    remove_plaintext_password,
+)
 from spy.detector import get_default_detector
 from spy.health import HealthReporter, default_health_path, read_health
 from spy.instance import AlreadyRunning, InstanceLock, default_lock_path
@@ -79,6 +90,7 @@ def cmd_status(_args: argparse.Namespace) -> int:
         print("watcher: NOT running")
     print(f"pending alerts: {Outbox(default_outbox_path()).count()}")
     print(f"autostart: {_autostart()}")
+    print(f"password: {password_status()}")
     print(f"log file: {default_log_path()}")
     return 0
 
@@ -125,10 +137,121 @@ def cmd_test_email(_args: argparse.Namespace) -> int:
     except ConfigError as e:
         print(f"Config error: {e}", file=sys.stderr)
         return 1
+    if cfg.plaintext_left:
+        print(f"Warning: {PLAIN_TEXT_WARNING}", file=sys.stderr)
     print(f"Sending test email to {cfg.email.recipient} ...")
     send_test_email(cfg.email)
     print("Sent. Check your inbox.")
     return 0
+
+
+def cmd_set_password(args: argparse.Namespace) -> int:
+    """The password is never an argument, never printed and never logged."""
+    try:
+        if args.from_config:
+            return _import_password()
+        return _ask_password()
+    except (ConfigError, vault.VaultError, OSError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
+def _ask_password() -> int:
+    value = _read_hidden()
+    if value is None:
+        return 1
+    problem = _password_problem(value)
+    if problem:
+        print(f"Nothing was stored: {problem}.", file=sys.stderr)
+        return 1
+    print(f"Stored encrypted in {vault.store(value)}.")
+    if _config_holds_password():
+        print("config.toml still has a plain-text password line. Delete it, or run")
+        print("`python -m spy set-password --from-config` to have it removed.")
+    _print_next_steps()
+    return 0
+
+
+def _read_hidden() -> str | None:
+    """Typed without echo, or not at all."""
+    if sys.stdin is None or not sys.stdin.isatty():
+        print("Nothing was stored: run this in a console window.", file=sys.stderr)
+        return None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)  # would echo
+            return getpass.getpass("Gmail App Password (not shown): ").strip()
+    except (getpass.GetPassWarning, EOFError, KeyboardInterrupt):
+        print("\nNothing was stored.", file=sys.stderr)
+        return None
+
+
+def _password_problem(value: str) -> str | None:
+    if not value:
+        return "nothing was entered"
+    if value == "xxxx xxxx xxxx xxxx":
+        return "that is the placeholder from the example file"
+    if not (value.isascii() and value.isprintable()):
+        return "it has characters an App Password cannot have (did the paste fail?)"
+    return None
+
+
+def _import_password() -> int:
+    path = find_config()
+    value = plaintext_password(path)
+    if not value:
+        print(f"No plain-text password in {path}. Nothing to do.")
+        return 0
+    problem = _password_problem(value)
+    if problem:
+        print(f"Nothing was changed: {problem}.", file=sys.stderr)
+        return 1
+
+    try:
+        stored = vault.load()
+    except vault.VaultError:
+        stored = None  # unusable anyway: replace it
+    if stored is not None and stored != value:
+        print("A different password is already stored.")
+        if _confirmed("Type yes to replace it with the one in config.toml: "):
+            stored = None
+    if stored is None:
+        print(f"Stored encrypted in {vault.store(value)}.")
+
+    print(f"{path} still holds the password in plain text.")
+    if not _confirmed("Type yes to remove that line: "):
+        print("config.toml was not changed.")
+    elif remove_plaintext_password(path):
+        print("Removed. No backup was made.")
+        print("Old copies may survive on disk or in backups: revoke this App Password,")
+        print("create a new one and run `python -m spy set-password`.")
+    else:
+        print("Could not remove it safely. config.toml was not changed:", file=sys.stderr)
+        print("delete the app_password line by hand.", file=sys.stderr)
+        return 1
+    _print_next_steps()
+    return 0
+
+
+def _confirmed(prompt: str) -> bool:
+    try:
+        return input(prompt).strip().lower() == "yes"
+    except (EOFError, KeyboardInterrupt):
+        return False
+
+
+def _config_holds_password() -> bool:
+    try:
+        return bool(plaintext_password(find_config()))
+    except ConfigError:
+        return False
+
+
+def _print_next_steps() -> None:
+    health = read_health(default_health_path())
+    if health is not None and health.is_alive(time.time()):
+        print("The running watcher keeps the old value: Quit it in the tray and start it again.")
+    print("Check it with: python -m spy test-email")
 
 
 def cmd_run(_args: argparse.Namespace) -> int:
@@ -167,12 +290,16 @@ def _watch() -> int:
             "python": platform.python_version(),
             "os": platform.platform(),
             "config_path": str(cfg.path),
+            "executable": sys.executable,
+            "password_source": cfg.password_source,
             "poll_interval_seconds": cfg.detector.poll_interval_seconds,
             "cooldown_seconds": cfg.alert.cooldown_seconds,
             "arm_delay_seconds": cfg.alert.arm_delay_seconds,
             "alert_delay_seconds": cfg.alert.alert_delay_seconds,
         },
     )
+    if cfg.plaintext_left:
+        log.warning(PLAIN_TEXT_WARNING)
 
     store = _store()
     store.disarm()  # the armed state persists on disk; never start armed
@@ -241,6 +368,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("test-email", help="Send a test email to verify SMTP config").set_defaults(
         func=cmd_test_email
     )
+    password_parser = sub.add_parser(
+        "set-password", help="Store the Gmail App Password encrypted"
+    )
+    password_parser.add_argument(
+        "--from-config",
+        action="store_true",
+        help="Move the plain-text password out of config.toml",
+    )
+    password_parser.set_defaults(func=cmd_set_password)
     return parser
 
 
