@@ -23,7 +23,13 @@ from spy.banner import Banner
 from spy.config import ConfigError, load_config
 from spy.detector import get_default_detector
 from spy.health import HealthReporter, default_health_path, read_health
-from spy.logging_setup import default_log_path, set_level, setup_logging
+from spy.instance import AlreadyRunning, InstanceLock, default_lock_path
+from spy.logging_setup import (
+    default_log_path,
+    log_beside_writer,
+    set_level,
+    setup_logging,
+)
 from spy.notifier import send_test_email
 from spy.outbox import (
     Outbox,
@@ -117,6 +123,27 @@ def cmd_test_email(_args: argparse.Namespace) -> int:
 
 
 def cmd_run(_args: argparse.Namespace) -> int:
+    # Before anything else: a second copy must not disarm, or touch the queue.
+    lock = InstanceLock(default_lock_path())
+    try:
+        lock.acquire()
+    except AlreadyRunning:
+        return _refuse_to_run("spy is already running, so this copy is exiting")
+    except OSError as e:
+        return _refuse_to_run(f"spy cannot use its lock file: {type(e).__name__}")
+    try:
+        return _watch()
+    finally:
+        lock.release()
+
+
+def _refuse_to_run(message: str) -> int:
+    log_beside_writer(message)  # under pythonw this is the only trace
+    print(message, file=sys.stderr)
+    return 1
+
+
+def _watch() -> int:
     setup_logging()
     try:
         cfg = load_config()

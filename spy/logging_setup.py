@@ -3,8 +3,9 @@
 Files rotate by size, and lines older than 30 days are dropped by
 `expire_logs`, so only while spy is running.
 
-Only `spy run` calls this. Windows can't rename a log file another process
-holds open, so a single writer keeps rotation working. Console output is
+Only `spy run` calls `setup_logging`. Windows can't rename a log file another
+process holds open, so a single writer keeps rotation working; a second `run`
+that is turned away only appends one line. Console output is
 added only when there is a console (`pythonw` has no stderr).
 """
 from __future__ import annotations
@@ -145,6 +146,20 @@ def expire_logs(now: float) -> None:
     for handler in logging.getLogger().handlers:
         if isinstance(handler, ExpiringFileHandler):
             handler.expire(now)
+
+
+def log_beside_writer(message: str, log_path: Path | None = None) -> None:
+    """Add one warning to a log that another process may be writing. Appends
+    only: rotating or expiring the file is left to that process."""
+    try:
+        handler = logging.FileHandler(log_path or default_log_path(), encoding="utf-8")
+    except OSError:
+        return  # no log to add to; the caller also prints the message
+    handler.setFormatter(JsonFormatter(uuid.uuid4().hex[:8]))
+    handler.handle(
+        logging.LogRecord("spy.cli", logging.WARNING, __file__, 0, message, None, None)
+    )
+    handler.close()
 
 
 def setup_logging(log_path: Path | None = None) -> None:
