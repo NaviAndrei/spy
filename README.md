@@ -9,7 +9,8 @@ screenshot of what's on screen.
 
 - **`python -m spy run`** starts the background watcher and a system tray icon
   (a red dot). It starts **disarmed** — using your laptop normally does
-  nothing.
+  nothing. Only one watcher runs at a time: a second `run` says so and exits.
+  After updating spy, quit the one already running before starting it again.
 - Click **Arm** in the tray (or run `python -m spy arm`) before you walk away.
 - Input in the first **10 seconds** after arming is ignored, so you can step
   away.
@@ -21,6 +22,8 @@ screenshot of what's on screen.
   in `%APPDATA%\spy\pending\` and are retried after 30 seconds, doubling up
   to 10 minutes, even after a disarm or restart. At most 20 are kept. An
   alert still waiting when you quit is sent at the next start.
+- While armed, a red **banner** at the top of the main screen says the computer
+  is monitored and what is recorded.
 - Each input sends **one alert email**, then
   a **60-second cooldown** (configurable) before another alert can fire, so
   your inbox isn't flooded while the intruder keeps typing.
@@ -34,6 +37,27 @@ ordinary user-session app — including this one — is allowed to observe. So
 catches activity the moment the interactive desktop is live (i.e. someone is
 in your unlocked session), which is the scenario "arm before you step away,
 alert if touched" is built for.
+
+## Privacy
+
+- **Notice:** the banner shows while armed. It covers the primary monitor only,
+  cannot appear on the lock screen, and shows up in the screenshots. Anyone who
+  sees it can still disarm, because disarming needs no password.
+- **Encryption:** queued screenshots and alert details are encrypted for your
+  Windows account (DPAPI). Another account or another PC cannot read them. Other
+  programs running as you can.
+- **Expiry:** an unsent screenshot is deleted after 7 days and its alert after
+  30, the same for unreadable `.bad` entries. This happens only while spy runs.
+- **Erase:** `python -m spy erase --all` deletes everything queued, after you
+  type `yes`. It overwrites before deleting, which cannot guarantee removal from
+  an SSD or a backup.
+- **What erase leaves:** log files in `%APPDATA%\spy\logs\` (lines are dropped
+  after 30 days, while spy runs) and the alert emails. To erase those now,
+  delete the log folder with spy stopped, then search your mailbox for `spy:
+  activity detected`, delete the messages and empty the bin. Delete alert
+  emails after 30 days unless they are evidence in an open matter.
+- Use spy only on your own devices, only to protect them, and do not share what
+  it captures.
 
 ## Setup
 
@@ -86,6 +110,7 @@ starts **disarmed** — you still arm it manually each time you step away.
 | `python -m spy arm`             | Arm — next activity triggers an alert              |
 | `python -m spy disarm`          | Disarm — stop alerting                             |
 | `python -m spy status`          | Show watcher health, armed state, last alert       |
+| `python -m spy erase --all`     | Delete all queued alerts and screenshots           |
 | `python -m spy test-email`      | Send a one-off test email to verify SMTP config    |
 
 ## Configuration reference (`config.toml`)
@@ -113,12 +138,13 @@ level = "INFO"                # DEBUG, INFO, WARNING or ERROR
 
 ## Logs and health
 
-`python -m spy run` writes `%APPDATA%\spy\logs\spy.log`, one JSON object per line,
-rotated at 1 MB with 5 old files kept. Each line carries a `run_id`, and each
-alert an `alert_id`. Crashes are logged there too, which matters under
-`pythonw` where there is no console. Passwords are never logged, email
-addresses are masked, and the public IP and screenshots are left out. Error
-tracebacks can contain local file paths, including your Windows user name.
+`python -m spy run` writes `%APPDATA%\spy\logs\spy.log`, one JSON object per
+line, rotated at 1 MB with 5 old files kept. Lines older than 30 days are
+removed. Each line carries a `run_id`, and each alert an `alert_id`. Crashes
+are logged there too, which matters under `pythonw` where there is no console.
+Passwords are never logged, email addresses are masked, and the public IP and
+screenshots are left out. Error tracebacks can contain local file paths,
+including your Windows user name.
 
 ```powershell
 Get-Content "$env:APPDATA\spy\logs\spy.log" -Tail 20
@@ -143,6 +169,9 @@ python -m pytest
 The real Windows input detector (`spy/detector_windows.py`, using
 `GetLastInputInfo`) and the tray icon are only exercised on an actual Windows
 machine.
+
+Learning to program? [How the single-instance lock works](docs/learn/single-instance-lock.md)
+explains one small part of the code step by step.
 
 ## Out of scope
 

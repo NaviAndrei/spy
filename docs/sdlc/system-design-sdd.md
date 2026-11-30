@@ -107,13 +107,14 @@ sequenceDiagram
 
 ## 3. Low-level design
 
-**v1.1 first step:** before the v2.0 modules exist, v1.1 reorders capture in the current `Watcher` and moves sending to its own thread (FR-13), and adds the single-instance lock, safe state and DPAPI credential.
+**v1.1 first step:** before the v2.0 modules exist, v1.1 reorders capture in the current `Watcher` and moves sending to its own thread (FR-13), and adds the single-instance lock (added 2026-11-30, ADR-015), safe state and DPAPI credential.
 
 ### 3.1 Module boundaries
 
 | Module | Responsibility | May depend on | Today |
 |---|---|---|---|
 | `spy/__main__.py` | CLI, startup, single instance | all | Exists; extend |
+| `spy/instance.py` | One watcher per data folder | `config` | Exists |
 | `spy/sensors/` | Produce events; no decisions | `events` | `detector*.py` moves here |
 | `spy/events.py` | Event types | none | New |
 | `spy/engine.py` | Rules, correlation, suppression, incident creation | `store`, `rules`, `capture` | Replaces `service.py` `Watcher` |
@@ -121,11 +122,12 @@ sequenceDiagram
 | `spy/capture.py` | Screenshot, host and location details | `config` | Exists |
 | `spy/chain.py` | Hash and verify (pure functions) | none | New |
 | `spy/store.py` | All SQL, migrations, retention | `chain` | Replaces `state.py`, `outbox.py` |
-| `spy/protect.py` | Encrypt and decrypt (interface plus DPAPI) | none | New |
+| `spy/protect.py` | Encrypt and decrypt (interface plus DPAPI) | none | Exists; protects the v1 queue |
+| `spy/banner.py` | Monitoring notice while armed | `state` | Exists |
 | `spy/delivery.py` | Queue, backoff, email cap | `store`, `notifier` | From `outbox.py` backoff |
 | `spy/notifier.py` | Build and send mail | `config` | Exists |
 | `spy/health.py` | Heartbeat | `config` | Exists |
-| `spy/logging_setup.py` | Logs and crash hooks | `config` | Exists |
+| `spy/logging_setup.py` | Logs, 30-day log expiry and crash hooks | `config` | Exists |
 | `spy/tray.py` | Tray menu | `store` | Exists; extend |
 | `spy/webui/` | Review API and page | `store` | New (v2.1) |
 
@@ -287,7 +289,7 @@ The rule shape is inspired by Sigma and is not Sigma-compatible. Screenshots lar
 
 ### 3.4 Command line
 
-Existing: `run`, `arm`, `disarm`, `status`, `test-email`. Added: `set-password` (v1.1); `verify [--expect SEQ HASH]`, `erase <seq>|--all`, `export <seq> <folder>` (v2.0); `ui` (v2.1).
+Existing: `run`, `arm`, `disarm`, `status`, `test-email`, and `erase --all` (added 2026-11-30 for the v1 queue: asks for `yes`, overwrites then deletes the queue folder and old temp screenshots, and reports counts; logs and mailbox copies stay). Added: `set-password` (v1.1); `verify [--expect SEQ HASH]`, `erase <seq>|--all`, `export <seq> <folder>` (v2.0); `ui` (v2.1).
 
 ### 3.5 Local review API (v2.1)
 
@@ -364,6 +366,7 @@ The v1 pattern stays: a failure is logged once per failing streak, work already 
 
 | Failure | Behaviour |
 |---|---|
+| A watcher is already running, or the lock file cannot be used | `run` logs and prints why, exits with code 1 and changes no state (ADR-015) |
 | Sensor cannot start or crashes | Others continue; shown in `status`; retried with backoff |
 | Rule file invalid | Keep the last valid set; at first start use built-in input and unlock rules |
 | Event queue full | Count drops, record a `self.dropped` event |
@@ -509,7 +512,7 @@ Category names are from general knowledge; the LINDDUN site was unreachable **[U
 | Non-repudiation | A person cannot deny presence | Use only to protect the device; do not share |
 | Detecting | Metadata reveals the owner's routine | Armed-only recording |
 | Data disclosure | Screen content includes private messages or credentials | Encrypt, TLS, short retention, own devices only |
-| Unawareness | The person does not know they are recorded | Visible notice on the device |
+| Unawareness | The person does not know they are recorded | Visible notice on the device: a banner while armed (ADR-014) |
 | Non-compliance | GDPR duties apply if the household exemption does not | Records in [SRS section 5](requirements-srs.md#5-compliance-control-mapping); erase on request |
 
 ## 5. Architecture decision records
@@ -531,6 +534,8 @@ All are **Accepted** by the sign-off in section 6. Date 2026-11-29.
 | 011 Retention | Minimise personal data | 7 days evidence, 30 days records | Old matters need `export` first (OD-2) |
 | 012 Delivery gates | No server-side enforcement at $0 | Direct to main with pre-push gates and CI | Gates can be skipped; accepted in OD-1 |
 | 013 Distribution | Unsigned binaries are often flagged [U] | Run from source; no packaged build | Python required on each laptop |
+| 014 Monitoring notice | The design asked for a visible notice without saying what it is. Chosen by the owner on 2026-11-30, after the section 6 sign-off | An always-on-top banner on the primary monitor while armed, and a tray tooltip | An intruder sees it and may disarm (OD-4); it appears in screenshots; it covers a strip at the top of the screen; not shown on other monitors or the lock screen |
+| 015 Single instance | Two watchers disarm each other and lose queued alerts. Added on 2026-11-30 at the owner's request, after the section 6 sign-off; the mechanism was the implementer's choice | `spy run` holds an operating system lock on one byte of `spy.lock` in the data folder for as long as it runs | Freed by the system when the process ends; per data folder, not per logon session; an older watcher does not take it; no protection against deliberate interference |
 
 ## 6. Exit gate: architecture and security review before coding
 
@@ -546,7 +551,7 @@ All are **Accepted** by the sign-off in section 6. Date 2026-11-29.
 - [x] T-06 fixed and covered by a test
 - [x] API request rules have negative tests planned
 - [ ] Secrets never reach logs, repository or CI
-- [ ] Personal-data flows match section 4.4
+- [x] Personal-data flows match section 4.4 (ticked 2026-11-30, after the sign-off below, on the owner's instruction; limits in 6.1)
 
 **Sign-off**
 
@@ -564,14 +569,14 @@ One person holds these roles, so sign no sooner than 24 hours after finishing th
 
 ### 6.1 Check of the four open items, 2026-11-29
 
-All four stay unticked.
+Three stay unticked. Personal-data flows was ticked on 2026-11-30.
 
 | Item | Done | Why it stays open |
 |---|---|---|
-| Spikes S1 to S4 | S4 passed; S1 to S3 run in part ([results](feasibility.md#21-results-2026-11-29)) | S1 and S2 counts and the S3 reboot need the owner |
+| Spikes S1 to S4 | S3 passed on 2026-11-30 and S4 on 2026-11-29; S1 and S2 run in part ([results](feasibility.md#21-results-2026-11-29-and-2026-11-30)) | The S1 and S2 counts need the owner |
 | NFR targets | See below | NFR-01 not verified end to end; NFR-02 to NFR-04 cannot be measured before v2.0 exists; NFR-05 and NFR-06 not measured on the full app while armed |
-| Secrets | Two latent leaks fixed with tests (the config object printed the app password; non-text log fields skipped address masking). `tests/test_no_secrets.py` scans committable files. `.github/workflows/ci.yml`, added 2026-11-29, runs it with the other tests and ruff on GitHub on every push and pull request to `main`. A pattern scan of git history found only the placeholder and the test dummy | The workflow has not run on GitHub yet, and nothing runs the tests locally on commit or push. CI runs after a push, so it can report a committed secret but not stop it (no branch protection, [charter](project-charter.md#75-devsecops)). The scans match patterns and CI scans the checked-out files, not history; the real password was not compared |
-| Personal-data flows | Traced with the real code, network and mail server faked | **They do not match section 4.4** (below) |
+| Secrets | Two latent leaks fixed with tests (the config object printed the app password; non-text log fields skipped address masking). `tests/test_no_secrets.py` scans committable files. `.github/workflows/ci.yml`, added 2026-11-29, runs it with the other tests and ruff on GitHub on every push and pull request to `main`. A pattern scan of git history found only the placeholder and the test dummy | The workflow passed on GitHub on 2026-11-29 (commit `9af58d6`) [V]; the item has not been reassessed since. Nothing runs the tests locally on commit or push. CI runs after a push, so it can report a committed secret but not stop it (no branch protection, [charter](project-charter.md#75-devsecops)). The scans match patterns and CI scans the checked-out files, not history; the real password was not compared |
+| Personal-data flows | Traced with the real code on 2026-11-29. Encryption, expiry, erase and notice added and tested on 2026-11-30 (below) | Closed on 2026-11-30; limits below |
 
 **Performance targets**
 
@@ -579,22 +584,37 @@ All four stay unticked.
 |---|---|---|---|
 | NFR-01 | Screenshot within 1.0 s of input, p95 | Capture p95 198 ms plus up to 200 ms polling is about 0.4 s for the screenshot-first order [I]. v1 does the IP lookup first: five live runs took 0.285 to 1.088 s from detection to stored, the two fastest while offline | Reachable by the design [I]; v1 had one sample over; the 50 end-to-end trials were not run |
 | NFR-02 to NFR-04 | Detection, delivery, throughput | Nothing | Not measurable yet |
-| NFR-05, NFR-06 (v2.0 targets) | Under 1% of a core; under 150 MB | 600 s of the v1 poll loop, armed and idle, without the tray (`python -m spikes.perf_idle --seconds 600`): 0.445% of one logical core, working set 34.3 MB. The full running app over the same time, **disarmed**: 0.82% (4.97 CPU s in 606 s), working set 43.3 MB before and 32.3 MB after, 140.1 MB peak since it started | Under both limits in what was measured. The full app while armed was not measured |
+| NFR-05, NFR-06 (v2.0 targets) | Under 1% of a core; under 150 MB | 600 s of the v1 poll loop, armed and idle, without the tray (`python -m spikes.perf_idle --seconds 600`): 0.445% of one logical core, working set 34.3 MB. The full running app over the same time, **disarmed**: 0.82% (4.97 CPU s in 606 s), working set 43.3 MB before and 32.3 MB after, 140.1 MB peak since it started | Under both limits in what was measured. The full app while armed was not measured then. On 2026-11-30, with the banner up, armed for 60 s inside a very long arming delay: 0.651% of one core, 55.0 MB. No capture happened in that window, and 60 s is shorter than the 10 min the target names |
 | NFR-07 to NFR-10 | Disk, availability, offline, retention | Not measured | v2.0 |
 
-**Personal data in v1**
+**Personal data in v1, as of 2026-11-30**
 
 | Flow | What the code does | Against section 4.4 |
 |---|---|---|
-| Screenshot | Written to `%TEMP%`, moved to `%APPDATA%\spy\pending\` as plain PNG, attached to the mail, deleted after send or cancel | No encryption |
-| Time, host name, public IP, location | Plain JSON beside the screenshot; same life | No encryption |
+| Screenshot | Captured into memory, encrypted with DPAPI, stored as `pending/<id>.shot`; decrypted in memory only to send; deleted after send or cancel, or if storing fails. No plaintext file is written | Matches [V] |
+| Time, host name, public IP, location | Encrypted with DPAPI inside `pending/<id>.json`. The alert ID, creation time, next attempt and attempt count stay readable | Matches for the details [V]; the times stay readable |
+| Encryption fails | The alert is held in memory, nothing is written as plaintext, a restart loses it | Matches section 3.6 (tested with a forced failure) |
+| Unreadable data | A damaged screenshot is deleted and the text still sends. Details that cannot be decrypted are set aside as `.bad` without the screenshot | Matches |
+| Plaintext entries from earlier versions | Encrypted the first time the queue is read | Matches (tested with planted files) |
+| Retention | Screenshots deleted after 7 days; queued and `.bad` entries after 30; leftover screenshot and partial files after 7. Checked at start and every 60 s | Matches while spy runs; nothing expires while it is stopped |
+| Erase | `erase --all` removes the queue folder and old temp screenshots. The zero overwrite is best effort: an SSD or backup can keep old copies | Matches for local data; no per-incident erase (v2.0) |
+| Notice | Banner on the primary monitor while armed; tray tooltip | Matches (ADR-014). Seen on screen on 2026-11-30 [V] |
 | IP lookup | HTTPS request to ipinfo.io, made before the screenshot | Matches section 2.4; order is the known FR-13 gap |
 | Email | Verified TLS; host name in the subject; time, host name, IP and location in the body; one PNG | Matches; mailbox copies stay until deleted by hand |
-| Logs | No IP, location or address appeared in the traced run. The start line holds the config path, which contains the Windows user name. Size rotation only | No retention period. A mail server error that quotes the IP would be logged [I] |
+| Logs | No IP, location or address appeared in the traced run. The start line holds the config path, which contains the Windows user name. Rotated by size; lines older than 30 days are dropped at start and every 60 s | Matches the 30-day limit while spy runs. A mail server error that quotes the IP would be logged [I] |
 | `state.json`, `health.json` | Armed flag, last alert time; process ID, heartbeat, last send result | No personal content beyond timing |
-| Retention | Unsent alerts are kept until sent, at most 20 | No 7 or 30 day expiry |
-| Erase, notice | No `erase` command; only a tray icon | Both missing |
-| Corrupt queue entry | Renamed to `.bad` and its screenshot deleted (fixed 2026-11-29, `test_corrupt_entry_does_not_keep_its_screenshot`). The `.bad` file stays and can still hold the time, host name, public IP and location | The `.bad` file is kept without limit |
-| Storing the alert fails | The screenshot and the partly written queue files are deleted (fixed 2026-11-29, `test_failed_store_leaves_no_screenshot`) | A file can still stay in `%TEMP%` if the process is killed between capture and storing, or if writing the PNG itself fails [I] |
 
-Encryption, retention, erase and notice are v2.0 work (FR-24, FR-29, NFR-10, NFR-15). The check found two v1 defects that left screenshots on disk; both are fixed. The remaining gaps in those two rows are open.
+**Why "Personal-data flows match section 4.4" is ticked**
+- Each section 4.4 mitigation is in place for v1 within the limits below: retention of 30 and 7 days, encryption, erase, TLS, armed-only recording and the banner. "Use only on your own devices, do not share" is a rule in the README, not something code enforces.
+- Real armed run, one watcher, 2026-11-30: the alert was stored encrypted at 14:06:25, the mail server accepted it at 14:06:36 on the first attempt, and the queue was then empty [V]. The owner confirmed the same day that the email arrived with its screenshot.
+- DPAPI data stays readable across a restart of Windows (spike S3, run by hand, not from a startup entry).
+
+**Limits that remain**
+- Queued entries and logs expire only while spy runs.
+- Mailbox copies are deleted by hand ([SRS section 5](requirements-srs.md#5-compliance-control-mapping); the procedure is in the README). `erase --all` leaves them and the logs, and there is no per-incident erase.
+- The zero overwrite on erase is best effort: an SSD or a backup can keep old copies.
+- Alert times and attempt counts in the queue stay readable.
+- The banner covers the primary monitor only, not the lock screen, appears in screenshots, and anyone who sees it can disarm.
+- A mail server error that quotes the IP would be logged [I].
+- A watcher started before these changes keeps writing plaintext until it is stopped, and does not take the single-instance lock (ADR-015), so a new one can start beside it. On 2026-11-30, before the lock, two watchers set four captured alerts aside as `.bad` and none was sent [V].
+- CI has not run these changes; the tests have run on this machine only.

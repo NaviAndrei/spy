@@ -10,7 +10,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 
 **Terms.** *Event*: one observation from a sensor. *Incident*: an event, or a set of events, that matched a rule and is evidence to be delivered. *Armed*: the owner has asked for monitoring.
 
-**Priority** uses MoSCoW: M must, S should, C could. **Status:** *Implemented* means the code exists and the repository's tests pass, though not every path has a test; it does not mean it was verified on a live armed run (see [scope section 1](project-scope.md#1-starting-point-v1-in-the-repository-today)).
+**Priority** uses MoSCoW: M must, S should, C could. **Status:** *Partly* means the v1 code covers the part the note names. *Implemented* means the code exists and the repository's tests pass, though not every path has a test; it does not mean it was verified on a live armed run (see [scope section 1](project-scope.md#1-starting-point-v1-in-the-repository-today)).
 
 ## 1. Functional requirements
 
@@ -26,7 +26,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-08 | Keep unsent alerts on disk and retry with backoff (30 s doubling to 600 s) | M | v1 | Implemented | US-04 |
 | FR-09 | `status` shows armed state, last alert, watcher liveness, last send result and pending count | M | v1 | Implemented | US-05 |
 | FR-10 | Write rotating structured logs with address redaction and crash capture | S | v1 | Implemented | US-06 |
-| FR-11 | Run at most one agent per user session | M | v1.1 | Planned | US-07 |
+| FR-11 | Run at most one agent per user session | M | v1.1 | Implemented | US-07 |
 | FR-12 | Change state transactionally; unreadable state must be reported and must not silently disarm | M | v1.1 | Planned | US-07 |
 | FR-13 | Take the screenshot before any network call, and send mail off the detection loop | M | v1.1 | Planned | US-08 |
 | FR-14 | Store the email credential encrypted for the current user, never in `config.toml` | M | v1.1 | Planned | US-09 |
@@ -39,14 +39,14 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-21 | Hash-chain incidents, put sequence number and hash in each alert, provide `verify` | M | v2.0 | Planned | US-14 |
 | FR-22 | Report a cancelled alert, a disarm after an incident, an unclean stop and a state change made outside spy | S | v2.0 | Planned | US-15 |
 | FR-23 | Send at most 100 alert emails in any 24 hours, then one summary | M | v2.0 | Planned | US-16 |
-| FR-24 | Delete local evidence after the retention period; provide `erase` for one incident or all | M | v2.0 | Planned | US-17 |
+| FR-24 | Delete local evidence after the retention period; provide `erase` for one incident or all | M | v2.0 | Partly: v1 queue expiry and `erase --all` | US-17 |
 | FR-25 | Export selected incidents to a folder | C | v2.0 | Planned | US-18 |
 | FR-26 | Offer an on-demand local review screen listing and showing incidents | S | v2.1 | Planned | US-19 |
 | FR-27 | Record a triage verdict (real, false alarm, owner) with a note | S | v2.1 | Planned | US-19 |
 | FR-28 | Erase an incident's evidence from the review screen | S | v2.1 | Planned | US-20 |
-| FR-29 | Encrypt stored screenshots and incident details for the current user | M | v2.0 | Planned | US-09 |
+| FR-29 | Encrypt stored screenshots and incident details for the current user | M | v2.0 | Partly: v1 queue encrypted | US-09 |
 
-v2.0 changes v1 behaviour in three places: a sent screenshot is kept locally until retention expires (v1 deletes it), a cancelled alert leaves a record without the screenshot (v1 leaves nothing), and unsent evidence expires (v1 keeps it until sent).
+v2.0 changes v1 behaviour in three places: a sent screenshot is kept locally until retention expires (v1 deletes it), a cancelled alert leaves a record without the screenshot (v1 leaves nothing), and unsent evidence expires (v1 has done this since 2026-11-30: screenshot after 7 days, entry after 30).
 
 ## 2. Non-functional requirements
 
@@ -226,8 +226,9 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-07 | US-02 | `test_send_alert_uses_gmail_smtp_with_starttls_and_login`, `test_server_certificate_is_verified_before_login` | R-09 |
 | FR-08 | US-04 | `test_failed_send_is_retried_with_backoff_even_after_disarm`, `test_held_alert_survives_a_restart`, `test_outbox_is_capped_and_skips_corrupt_entries`, `test_corrupt_entry_does_not_keep_its_screenshot`, `test_failed_store_leaves_no_screenshot` | R-16 |
 | FR-09 | US-05 | `test_heartbeat_roundtrip_and_stop`; command output: planned | R-05 |
-| FR-10 | US-06 | `test_json_lines_with_extra_fields_and_redaction`, `test_non_string_fields_are_redacted`, `test_logging_the_config_does_not_reveal_the_password`, `test_thread_crash_is_logged` | R-05 |
-| FR-11, FR-12 | US-07 | Planned: second-instance, concurrent-disarm, unreadable-store | R-15 |
+| FR-10 | US-06 | `test_json_lines_with_extra_fields_and_redaction`, `test_non_string_fields_are_redacted`, `test_logging_the_config_does_not_reveal_the_password`, `test_thread_crash_is_logged`, `test_log_lines_older_than_30_days_are_dropped`, `test_a_line_expires_at_exactly_30_days`, `test_log_that_cannot_be_rewritten_is_reported_once_and_retried` | R-05 |
+| FR-11 | US-07 | `test_second_run_exits_without_changing_anything`, `test_second_lock_is_refused_until_the_first_is_released`, `test_lock_of_a_killed_process_is_free_again`, `test_lock_file_left_by_an_earlier_run_does_not_block`, `test_run_releases_the_lock_when_it_ends`, `test_run_refuses_if_the_lock_file_cannot_be_used` | R-15 |
+| FR-12 | US-07 | Planned: concurrent-disarm, unreadable-store | R-15 |
 | FR-13 | US-08 | Planned: slow-lookup ordering, hung-send | R-01 |
 | FR-14 | US-09 | Planned: encrypt round trip, migration, log scan | R-04 |
 | FR-15 | US-05 | Planned | R-05 |
@@ -238,11 +239,12 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-21 | US-14 | Planned: tamper cases | R-03 |
 | FR-22 | US-15 | Planned: cancel, kill, external change | R-01 |
 | FR-23 | US-16 | Planned: clock-injected | R-07, R-09 |
-| FR-24 | US-17 | Planned: clock-injected | R-02 |
+| FR-24 | US-17 | `test_screenshot_expires_after_7_days_and_the_entry_after_30`, `test_leftover_files_expire`, `test_watcher_purges_before_sending_and_not_on_every_poll`, `test_erase_all_removes_everything_and_reports_it`, `test_erase_needs_a_clear_yes`; planned: per-incident erase | R-02 |
 | FR-25 | US-18 | Planned | R-02 |
 | FR-26, FR-27 | US-19 | Planned: API contract and negative tests, ZAP | R-14 |
 | FR-28 | US-20 | Planned | R-02 |
-| FR-29 | US-09 | Planned: stored bytes are not plaintext | R-03 |
+| FR-29 | US-09 | `test_nothing_readable_on_disk_and_it_survives_a_restart`, `test_damaged_data_is_refused`, `test_undecryptable_details_are_set_aside_not_sent`, `test_encryption_failure_writes_nothing_but_keeps_the_alert`, `test_plaintext_entry_from_an_earlier_version_is_encrypted`; planned: database evidence | R-03 |
+| NFR-15 (notice) | US-09, US-17 | `test_notice_follows_the_armed_state`, `test_notice_says_what_is_recorded_and_sent`; on screen: manual | R-02 |
 
 ## 7. Exit gate
 

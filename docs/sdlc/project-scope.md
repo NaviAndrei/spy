@@ -4,7 +4,11 @@ Related: [Charter](project-charter.md) · [Requirements](requirements-srs.md) ·
 
 ## 1. Starting point (v1, in the repository today)
 
-Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue, JSON logs, heartbeat, tray and CLI [V]. The 58 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
+Armed-state input detection, 10 s arming and sending delays, 60 s cooldown, screenshot plus time, hostname and IP location, Gmail delivery with certificate verification, on-disk retry queue (encrypted, with 7 and 30 day expiry), 30-day log expiry, a single-instance lock, `erase --all`, an on-screen monitoring notice, JSON logs, heartbeat, tray and CLI [V]. The 111 tests pass and the runtime packages are installed for the interpreter on the target laptop [V].
+
+**Added 2026-11-30:** encryption, expiry, erase and the notice. The runs dated 2026-11-29 below predate them.
+
+**Live run with these, 2026-11-30** [V]: one watcher under `pythonw`, armed from the CLI, the banner shown; real input was detected, the alert was stored encrypted, the mail server accepted it 11 s later on the first attempt, and disarming hid the banner. The owner confirmed the same day that the email arrived with its screenshot.
 
 **Live run, 2026-11-29** [V]: armed from the CLI under `pythonw`, real input was detected, a screenshot of 3840×1080 was captured and stored 1.1 s after detection (one sample, IP lookup included), and the mail server accepted the alert on the first attempt.
 
