@@ -24,6 +24,13 @@ first commit. Requirement IDs (FR-nn, NFR-nn) refer to
   (FR-15).
 - Automated checks in CI on every push to `main`: the ruff linter and the
   pytest suite, run on Windows.
+- A CI security job on Ubuntu with three scanners: Bandit fails on medium and
+  high findings in `spy/` and `tests/`, gitleaks scans the whole git history
+  for secrets, and pip-audit checks the dependency lock file for known
+  vulnerabilities.
+- A hashed dependency lock file, `requirements.lock`, for Windows and Linux.
+  CI installs the runtime packages with `pip install --require-hashes`, so a
+  package that does not match its recorded hash fails the install.
 
 ### Changed
 
