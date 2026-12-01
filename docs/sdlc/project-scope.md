@@ -89,4 +89,4 @@ Inside the boundary: the agent, its files, tray, CLI and review page. Outside: W
 
 ## 6. Dependencies
 
-A Gmail account with 2-Step Verification and an app password; ipinfo.io (failure tolerated); a GitHub Free private repository; the Python packages in `requirements.txt`.
+A Gmail account with 2-Step Verification and an app password; ipinfo.io (failure tolerated); a GitHub Free public repository (OD-7); the Python packages in `requirements.txt`.

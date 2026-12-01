@@ -12,16 +12,16 @@ Milestones are named in the charter: v1.1 (hardening), v2.0 (multi-source HIDS) 
 - `feat:` changes raise MINOR.
 - A `BREAKING CHANGE:` raises MAJOR.
 
-**Proposed tags:** `v1.1.0` for M1, `v2.0.0` for M2 and `v2.1.0` for M3. The owner confirms these before the first tag. Two facts to decide on:
+**Tags:** `v1.1.0` for M1 is released (2026-12-01, annotated tag on commit `ff3445d`, with a GitHub Release). `v2.0.0` for M2 and `v2.1.0` for M3 are planned. Two facts to keep true:
 
-- `spy/__init__.py` still says `__version__ = "0.1.0"`. Changing it to the tag's version is part of the release commit (step 6).
-- No tag exists yet. The first tag covers all work since the first commit.
+- `spy/__init__.py` holds the released version (`1.1.0` today). Changing it to the tag's version is part of the release commit (step 6).
+- `v1.1.0` covers all work since the first commit, because no earlier release existed. Later tags cover the changes since the previous tag.
 
 ## 2. When to release
 
 Start a release only when every item below is true:
 
-- The milestone's Must requirements are all implemented. For v1.1 these are FR-11 to FR-15. As of 2026-12-01, FR-14 is partly implemented and FR-12 is not verified on the device, so **v1.1 is not ready yet** (see section 3).
+- The milestone's Must requirements are all implemented, or a gap is accepted in writing (section 3). For v1.1 these were FR-11 to FR-15. v1.1.0 went out on 2026-12-01 with the sponsor waivers recorded in the [test plan](../sdlc/test-plan.md) and the [SRS](../sdlc/requirements-srs.md) (FR-14 plain-text fallback, FR-10 log rotation, NFR-16 coverage).
 - The working tree is clean and matches `origin/main`.
 - The change set is small enough to review: about 400 changed lines per change, from the charter's change rules.
 
@@ -29,13 +29,13 @@ Start a release only when every item below is true:
 
 The charter lists five checks. Record the result of each one in the release notes, with the date.
 
-| Check | How to run it | Current state (2026-12-01) |
+| Check | How to run it | State at v1.1.0 (2026-12-01) |
 |---|---|---|
-| All Must requirements pass their acceptance checks | Test plan section 8 and the SRS section 6 traceability table | **Not met.** FR-14 is partly implemented; FR-12 on the device is unverified |
-| CI green on the commit to tag | Actions tab, `ci` workflow, for that exact commit | Passed for `3e14c65`. Not checked for `3689536` |
-| No open High finding from SAST, secret or dependency scans | `security` job in `ci.yml` for the tagged commit, plus any gitleaks or pip-audit output read by hand | Active since 2026-12-01. The job fails on Bandit medium and high findings, on any gitleaks finding, and on any known pip-audit vulnerability. A failing run is triaged before the release, and a finding is accepted only in writing. The `linux` job is also a blocking gate |
-| Live smoke test recorded on the target laptop | [Test plan section 5](../sdlc/test-plan.md#5-manual-device-checklist), steps M1 to M11 | Not recorded for this release |
-| Release tagged and `CHANGELOG.md` updated | Steps 6 and 7 below | Changelog has an Unreleased section; not yet renamed |
+| All Must requirements pass their acceptance checks | Test plan section 8 and the SRS section 6 traceability table | Met with sponsor waivers, written in the test plan and the SRS (FR-14, FR-10, NFR-16) |
+| CI green on the commit to tag | Actions tab, `ci` workflow, for that exact commit | The `ci` run for `ff3445d`, the tagged commit, concluded success |
+| No open High finding from SAST, secret or dependency scans | `security` job in `ci.yml` for the tagged commit, plus any gitleaks or pip-audit output read by hand | Active since 2026-12-01, and part of the green `ci` run above. The job fails on Bandit medium and high findings, on any gitleaks finding, and on any known pip-audit vulnerability. A failing run is triaged before the release, and a finding is accepted only in writing. The `linux` job is also a blocking gate |
+| Live smoke test recorded on the target laptop | [Test plan section 5](../sdlc/test-plan.md#5-manual-device-checklist), steps M1 to M11 | M1 to M11 sign-off recorded in the release commit `ff3445d` |
+| Release tagged and `CHANGELOG.md` updated | Steps 6 and 7 below | Done: `## [1.1.0] - 2026-12-01` in the changelog, tag `v1.1.0` pushed |
 
 If a check cannot be met, the release does not go out until the sponsor accepts that gap in writing. The sponsor is the owner, so the acceptance goes in the release notes, with the reason.
 
@@ -76,6 +76,7 @@ Run [test plan section 5](../sdlc/test-plan.md#5-manual-device-checklist) on the
    ```
 
 5. Push the tag: `git push origin vX.Y.Z`.
+6. Publish the GitHub Release from the tag, using the changelog section for that version as the notes (plain text, no attribution line): `gh release create vX.Y.Z --verify-tag --title "spy X.Y.Z" --notes-file <file>`.
 
 Pushing a tag is visible to anyone with access to the repository, and a published tag should not be moved. Confirm the commit before pushing it.
 
@@ -95,4 +96,4 @@ Do not delete or move a published tag. Fix forward:
 
 ## 10. Rollback
 
-spy is run from source, so a rollback is a checkout of an older tag on the laptop: `git checkout vX.Y.Z`, then `python -m pip install -r requirements.txt`, then restart the watcher as [operations section 9](operations.md#9-upgrading-spy) describes. Whether an older version reads state or encrypted files written by a newer one has not been tested. After a rollback, run `status` and `test-email` before relying on the watcher.
+spy is run from source, so a rollback is a checkout of an older tag on the laptop: `git checkout vX.Y.Z`, then `python -m pip install --require-hashes -r requirements.lock` (the same locked install CI uses), then restart the watcher as [operations section 9](operations.md#9-upgrading-spy) describes. Whether an older version reads state or encrypted files written by a newer one has not been tested. After a rollback, run `status` and `test-email` before relying on the watcher.

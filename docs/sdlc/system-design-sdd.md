@@ -39,7 +39,7 @@ flowchart TB
   subgraph Dev["Developer laptop"]
     Hook["planned pre-push gate: tests, Bandit, gitleaks"]
   end
-  subgraph GH["GitHub (private repository)"]
+  subgraph GH["GitHub (public repository)"]
     CI["Actions: Windows runner (today); Linux container (planned)"]
     Tag["Release tag"]
   end
@@ -498,7 +498,7 @@ S spoofing, T tampering, R repudiation, I information disclosure, D denial of se
 | T-07 | D | Network blocked or removed | Persistent queue and retry | FR-08, NFR-09 | R-16 | Theft with no reconnection |
 | T-08 | T | State file edited, or race between processes | Transactional state, audit revision, single instance, no silent disarm | FR-11, FR-12, FR-22 | R-15 | Forged audit rows |
 | T-09 | D | Flood to evict evidence or exhaust mail quota | Suppression, 100 per day cap, protected first incidents, disk cap | FR-20, FR-23, NFR-07, NFR-09 | R-11 | Later incidents may be dropped |
-| T-10 | E, T | Malicious dependency | In place: hashed lock file, pip-audit in CI, minimal set. Planned: Dependabot, dev tool hashes | NFR-16, C-07 | R-13 | Zero-day packages |
+| T-10 | E, T | Malicious dependency | In place: hashed lock file, pip-audit in CI, minimal set. Dependabot alerts and security updates enabled 2026-12-01. Planned: dev tool hashes | NFR-16, C-07 | R-13 | Zero-day packages |
 | T-11 | S, I, E | Web page or local program calls the review API, DNS rebinding, CSRF, or script injection through a device or process name | Loopback, off by default, token, Host and Origin checks, no CORS, CSP, `textContent` | NFR-12 | R-14 | Same-user code can read the process |
 | T-12 | I | Other people's data kept or exposed | Armed-only recording, retention, erase, notice | NFR-10, NFR-15, FR-24 | R-02 | Mailbox copies are manual |
 | T-13 | D | Alert path fails unnoticed (credential revoked, autostart missing, sensor dead) | `status`, tray warning, live tests, monthly test email | FR-09, FR-15 | R-05, R-09 | Depends on the owner looking |
@@ -582,7 +582,7 @@ Three stay unticked. Personal-data flows was ticked on 2026-11-30.
 |---|---|---|
 | Spikes S1 to S4 | S3 passed on 2026-11-30 and S4 on 2026-11-29; S1 and S2 run in part ([results](feasibility.md#21-results-2026-11-29-and-2026-11-30)) | The S1 and S2 counts need the owner |
 | NFR targets | See below | NFR-01 not verified end to end; NFR-02 to NFR-04 cannot be measured before v2.0 exists; NFR-05 and NFR-06 not measured on the full app while armed |
-| Secrets | Two latent leaks fixed with tests (the config object printed the app password; non-text log fields skipped address masking). `tests/test_no_secrets.py` scans committable files. `.github/workflows/ci.yml`, added 2026-11-29, runs it with the other tests and ruff on GitHub on every push and pull request to `main`. A pattern scan of git history found only the placeholder and the test dummy | The workflow passed on GitHub on 2026-11-29 (commit `9af58d6`) [V]; the item has not been reassessed since. Nothing runs the tests locally on commit or push. CI runs after a push, so it can report a committed secret but not stop it (no branch protection, [charter](project-charter.md#75-devsecops)). The scans match patterns and CI scans the checked-out files, not history; the real password was not compared |
+| Secrets | Two latent leaks fixed with tests (the config object printed the app password; non-text log fields skipped address masking). `tests/test_no_secrets.py` scans committable files. `.github/workflows/ci.yml`, added 2026-11-29, runs it with the other tests and ruff on GitHub on every push and pull request to `main`. A pattern scan of git history found only the placeholder and the test dummy | The workflow passed on GitHub on 2026-11-29 (commit `9af58d6`) [V]; the item has not been reassessed since. Nothing runs the tests locally on commit or push. CI runs after a push, so it can report a committed secret but not stop it (no required checks on `main`; a ruleset since 2026-12-01 only blocks force pushes and deletion, [charter](project-charter.md#75-devsecops)). The scans match patterns and CI scans the checked-out files, not history; the real password was not compared |
 | Personal-data flows | Traced with the real code on 2026-11-29. Encryption, expiry, erase and notice added and tested on 2026-11-30 (below) | Closed on 2026-11-30; limits below |
 
 **Performance targets**

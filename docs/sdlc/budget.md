@@ -8,13 +8,14 @@ Evidence labels are defined in the [charter](project-charter.md).
 
 | Item | Plan | Cost | Limit that matters | Label |
 |---|---|---|---|---|
-| Repository | GitHub Free, private | $0 | No branch protection | [V] |
+| Repository | GitHub Free, public since 2026-12-01 (OD-7) | $0 | A ruleset blocks force pushes and deletion on `main`; no required checks | [V] |
 | CI compute | Included in GitHub Free | $0 | $12 of compute a month; Linux 2-core $0.006/min, Windows 2-core $0.010/min | [V] |
 | CI artifacts | Included | $0 | 500 MB | [V] |
-| Dependency alerts | Dependabot alerts (not verified as enabled) | $0 | Available for user-owned repositories | [V] |
+| Dependency alerts | Dependabot alerts and security updates, enabled 2026-12-01 | $0 | Available for user-owned repositories | [V] |
 | SAST, secrets, dependency audit | Bandit, gitleaks and pip-audit in CI since 2026-12-01 (Ubuntu job) | $0 | Open-source licences; gitleaks needs no key for a personal account [V] | [U] licences checked by a research agent only |
 | DAST | Planned: ZAP baseline in a container (v2.1) | $0 | Passive scan only | [U] |
-| CodeQL, secret scanning, push protection | Not used | $0 | Paid on private repositories | [V] availability; price [U] |
+| Secret scanning, push protection | Enabled 2026-12-01 | $0 | Free on public repositories; paid on private ones | [V] |
+| CodeQL | Not used | $0 | Free on public repositories; paid on private ones | [V] availability; price [U] |
 | Alert email | Personal Gmail | $0 | About 500 messages a day | [V] |
 | IP location | ipinfo.io without a token | $0 | Rate limit | [U] |
 | Runtime and libraries | Python and packages | $0 | Licences not reviewed | [U] |
@@ -53,6 +54,6 @@ The M3 target is 39 weeks after 2026-11-29. The upper estimate leaves about two 
 | Trigger | Likely cost | Response |
 |---|---|---|
 | Distributing a packaged binary that antivirus flags | Signing fees | Keep running from source |
-| Wanting CodeQL on the private repository | Per-committer licence | Make public or go without (OD-7) |
+| Making the repository private again, then wanting CodeQL or secret scanning | Per-committer licence | Go without, or stay public (OD-7) |
 | Wanting an off-device watcher that notices silence | A hosted service | Deferred |
 | GitHub pricing change | Variable | Run the gates locally only |
