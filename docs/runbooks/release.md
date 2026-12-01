@@ -33,7 +33,7 @@ The charter lists five checks. Record the result of each one in the release note
 |---|---|---|
 | All Must requirements pass their acceptance checks | Test plan section 8 and the SRS section 6 traceability table | **Not met.** FR-14 is partly implemented; FR-12 on the device is unverified |
 | CI green on the commit to tag | Actions tab, `ci` workflow, for that exact commit | Passed for `3e14c65`. Not checked for `3689536` |
-| No open High finding from SAST, secret or dependency scans | `security` job in `ci.yml` for the tagged commit, plus any gitleaks or pip-audit output read by hand | Active since 2026-12-01. The job fails on Bandit medium and high findings, on any gitleaks finding, and on any known pip-audit vulnerability. A failing run is triaged before the release, and a finding is accepted only in writing. The first green run is not yet checked |
+| No open High finding from SAST, secret or dependency scans | `security` job in `ci.yml` for the tagged commit, plus any gitleaks or pip-audit output read by hand | Active since 2026-12-01. The job fails on Bandit medium and high findings, on any gitleaks finding, and on any known pip-audit vulnerability. A failing run is triaged before the release, and a finding is accepted only in writing. The `linux` job is also a blocking gate |
 | Live smoke test recorded on the target laptop | [Test plan section 5](../sdlc/test-plan.md#5-manual-device-checklist), steps M1 to M11 | Not recorded for this release |
 | Release tagged and `CHANGELOG.md` updated | Steps 6 and 7 below | Changelog has an Unreleased section; not yet renamed |
 

@@ -33,7 +33,7 @@ first commit. Requirement IDs (FR-nn, NFR-nn) refer to
   package that does not match its recorded hash fails the install.
 - A `linux` CI job runs the test suite on Ubuntu with the same hashed lock.
   Windows-only tests are skipped, and each skip is listed in the job output.
-  The job is non-blocking until its first green run.
+  The job blocks merges to `main` on failure.
 
 ### Changed
 

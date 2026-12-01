@@ -59,11 +59,9 @@ jobs:
 
   linux:
     # Platform-independent tests on Linux. The Windows-only tests are skipped by
-    # their markers, and -rs lists each skip. Non-blocking until its first green
-    # run; remove continue-on-error then, as agreed in the Phase 2 plan.
+    # their markers, and -rs lists each skip. Blocking since its first green run.
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
