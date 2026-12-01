@@ -56,3 +56,24 @@ jobs:
       # the tests use on purpose) are not reported in CI.
       - run: python -m bandit -r spy tests -ll
       - run: python -m pip_audit -r requirements.lock
+
+  linux:
+    # Platform-independent tests on Linux. The Windows-only tests are skipped by
+    # their markers, and -rs lists each skip. Non-blocking until its first green
+    # run; remove continue-on-error then, as agreed in the Phase 2 plan.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      # evdev (a Linux-only dependency of pynput) is built from source, which
+      # needs the kernel header files. Installed explicitly, not assumed.
+      - run: sudo apt-get update && sudo apt-get install -y linux-libc-dev
+      - run: python -m pip install --require-hashes -r requirements.lock
+      - run: python -m pip install pytest==9.1.1
+      - run: python -m pytest -rs

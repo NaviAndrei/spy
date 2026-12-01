@@ -498,7 +498,7 @@ S spoofing, T tampering, R repudiation, I information disclosure, D denial of se
 | T-07 | D | Network blocked or removed | Persistent queue and retry | FR-08, NFR-09 | R-16 | Theft with no reconnection |
 | T-08 | T | State file edited, or race between processes | Transactional state, audit revision, single instance, no silent disarm | FR-11, FR-12, FR-22 | R-15 | Forged audit rows |
 | T-09 | D | Flood to evict evidence or exhaust mail quota | Suppression, 100 per day cap, protected first incidents, disk cap | FR-20, FR-23, NFR-07, NFR-09 | R-11 | Later incidents may be dropped |
-| T-10 | E, T | Malicious dependency | Planned: hashed lock file, pip-audit, Dependabot. In place: minimal set | NFR-16, C-07 | R-13 | Zero-day packages |
+| T-10 | E, T | Malicious dependency | In place: hashed lock file, pip-audit in CI, minimal set. Planned: Dependabot, dev tool hashes | NFR-16, C-07 | R-13 | Zero-day packages |
 | T-11 | S, I, E | Web page or local program calls the review API, DNS rebinding, CSRF, or script injection through a device or process name | Loopback, off by default, token, Host and Origin checks, no CORS, CSP, `textContent` | NFR-12 | R-14 | Same-user code can read the process |
 | T-12 | I | Other people's data kept or exposed | Armed-only recording, retention, erase, notice | NFR-10, NFR-15, FR-24 | R-02 | Mailbox copies are manual |
 | T-13 | D | Alert path fails unnoticed (credential revoked, autostart missing, sensor dead) | `status`, tray warning, live tests, monthly test email | FR-09, FR-15 | R-05, R-09 | Depends on the owner looking |

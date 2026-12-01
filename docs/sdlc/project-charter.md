@@ -113,10 +113,10 @@ Any choice that is costly to reverse (storage, process model, privilege level, e
 
 | Practice | How it applies here |
 |---|---|
-| Infrastructure as code | No cloud exists. Versioned CI workflows, packaging and install scripts. Dependency lock file is planned; `requirements.txt` sets minimum versions only (2026-12-01) |
+| Infrastructure as code | No cloud exists. Versioned CI workflows, packaging and install scripts. Hashed lock file `requirements.lock` for Windows and Linux, installed with `--require-hashes`; `requirements.txt` is its input. Dev tools are pinned by version only (2026-12-01) |
 | Containers | Planned: Linux container for platform-independent tests only. Not in place (2026-12-01). The agent needs the interactive Windows desktop and cannot run in one |
-| CI gates | pytest and ruff on Windows, in `.github/workflows/ci.yml`. Linux is planned, not in place (2026-12-01) |
-| SAST, secrets, supply chain | Planned: Bandit, gitleaks, pip-audit, Dependabot alerts. Not configured yet (2026-12-01). The secret check that runs today is the test `tests/test_no_secrets.py` |
+| CI gates | In `.github/workflows/ci.yml`: ruff and pytest on Windows; pytest on Linux (a `linux` job, non-blocking until its first green run); Bandit, gitleaks and pip-audit on Ubuntu (2026-12-01) |
+| SAST, secrets, supply chain | In CI since 2026-12-01: Bandit (fails on medium and high findings), gitleaks (whole history), pip-audit (lock file). Planned: Dependabot alerts, not verified as enabled. The secret check test `tests/test_no_secrets.py` also runs |
 | DAST | ZAP baseline against the local API, from v2.1 only |
 | Where the gates run | On every push (OD-1) |
 | Threat modeling | Done at design, [SDD section 4](system-design-sdd.md#4-threat-model); revisited when a boundary changes |

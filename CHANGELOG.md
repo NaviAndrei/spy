@@ -31,6 +31,9 @@ first commit. Requirement IDs (FR-nn, NFR-nn) refer to
 - A hashed dependency lock file, `requirements.lock`, for Windows and Linux.
   CI installs the runtime packages with `pip install --require-hashes`, so a
   package that does not match its recorded hash fails the install.
+- A `linux` CI job runs the test suite on Ubuntu with the same hashed lock.
+  Windows-only tests are skipped, and each skip is listed in the job output.
+  The job is non-blocking until its first green run.
 
 ### Changed
 

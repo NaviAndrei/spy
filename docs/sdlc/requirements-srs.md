@@ -71,7 +71,7 @@ Numeric targets are proposals and are **[U]** until measured on the target lapto
 | NFR-15 | Privacy | Collect no keystroke content; record sensor events only while armed; document a visible monitoring notice; erasure within one command | Code review; US-17 | v2.0 | R-02 |
 | NFR-16 | Maintainability | CI under 10 min; at least 80% line coverage for rules, store and chain modules | CI report | v1.1 CI, v2.0 coverage | R-06 |
 | NFR-17 | Cost | $0 cash per month | Monthly check of [budget](budget.md) | all | R-17 |
-| NFR-18 | Portability | Core tests pass on Linux and Windows | CI matrix. Not met yet: CI runs Windows only (2026-12-01) | v1.1 | |
+| NFR-18 | Portability | Core tests pass on Linux and Windows | CI matrix. Windows job and a `linux` job (pytest on Ubuntu) exist; the Linux job is non-blocking until its first green run. Not met until it is green and blocking (2026-12-01) | v1.1 | |
 | NFR-19 | Transport | Verify the server certificate and host name for mail and lookups; on failure send nothing and report it | `test_server_certificate_is_verified_before_login`; one-off run against a local untrusted server passed 2026-11-29 | v1 (implemented) | R-18 |
 
 ## 3. Hard constraints

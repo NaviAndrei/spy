@@ -34,7 +34,7 @@ It does not cover the optional localhost review API (v2.1), which has no code ye
 |---|---|---|---|
 | CI | `windows-latest` on GitHub Actions | 3.12 | Every push to `main` |
 | Laptop | Windows 11 Pro, owner's account | 3.12 in the repository's `.venv` | Manual checks and release smoke test |
-| Linux | Not in place | n/a | Planned for NFR-18. Some tests are Windows-only and would be skipped |
+| Linux | Ubuntu, `linux` job in CI | 3.12 | Added 2026-12-01 as non-blocking until its first green run. Windows-only tests are skipped and listed by `-rs` |
 
 Two tests need Windows and are named in `ci.yml`: `test_real_detector_reports_a_past_timestamp` and `test_screenshot_uses_no_deprecated_call`. The lint check does not depend on the platform. An autouse fixture in `tests/conftest.py` points `APPDATA` at a temporary folder and replaces DPAPI with a stand-in, so tests do not touch the real data folder or the real user's encryption key.
 
@@ -81,7 +81,7 @@ These are not failures. They are the list of what is not yet proven, so no one r
 | Tray on screen after FR-12 | M10 | Not checked |
 | Log rotation | FR-10 | Not verified on the device |
 | Screenshot and alert timing | NFR-01, FR-13 | Not measured. Spike S4 is the planned measurement |
-| Linux run | NFR-18 | Not in place |
+| Linux run | NFR-18 | Job added 2026-12-01; no run on GitHub yet, so unverified. Build tools for `evdev` on the runner are assumed, not checked |
 | Coverage | NFR-16 | Not measured. The 80% target applies from v2.0 |
 | CI for commit `3689536` | All | Not checked when this plan was written |
 | Old files in the outbox from earlier runs | FR-08, FR-24 | Not checked. Expires after 7 days or with `erase --all` |

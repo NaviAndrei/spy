@@ -12,7 +12,7 @@ Evidence labels are defined in the [charter](project-charter.md).
 | CI compute | Included in GitHub Free | $0 | $12 of compute a month; Linux 2-core $0.006/min, Windows 2-core $0.010/min | [V] |
 | CI artifacts | Included | $0 | 500 MB | [V] |
 | Dependency alerts | Dependabot alerts (not verified as enabled) | $0 | Available for user-owned repositories | [V] |
-| SAST, secrets, dependency audit | Planned: Bandit, gitleaks, pip-audit; not in CI yet | $0 | Open-source licences | [U] checked by a research agent only |
+| SAST, secrets, dependency audit | Bandit, gitleaks and pip-audit in CI since 2026-12-01 (Ubuntu job) | $0 | Open-source licences; gitleaks needs no key for a personal account [V] | [U] licences checked by a research agent only |
 | DAST | Planned: ZAP baseline in a container (v2.1) | $0 | Passive scan only | [U] |
 | CodeQL, secret scanning, push protection | Not used | $0 | Paid on private repositories | [V] availability; price [U] |
 | Alert email | Personal Gmail | $0 | About 500 messages a day | [V] |
@@ -24,11 +24,11 @@ Evidence labels are defined in the [charter](project-charter.md).
 
 ## 2. CI budget check
 
-Assumed job times: Linux 3 min, Windows 5 min [U].
+Assumed job times: Windows check 5 min, Linux test 3 min, Ubuntu security 1 min [U]. The security job's share is a guess from one observed run of about 45 s.
 
 | Scheme | Cost per push | Pushes a month within $12 |
 |---|---|---|
-| Linux and Windows on every push (planned; CI runs Windows only today) | 3×0.006 + 5×0.010 = $0.068 | about 176 |
+| Windows check, Linux test and Ubuntu security on every push (in place since 2026-12-01) | 5×0.010 + 3×0.006 + 1×0.006 = $0.074 | about 162 |
 | Linux on every push, Windows on tags only | $0.018 | about 660 |
 
 The first scheme fits. Switch to the second if monthly use passes $8.
