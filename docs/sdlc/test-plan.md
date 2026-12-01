@@ -68,17 +68,19 @@ Run this on the laptop before each release tag (release gate, [charter section 6
 
 Record each step as passed, failed or not run. A step that was not run stays marked as not run.
 
+**Result 2026-12-01 (v1.1.0 candidate, owner's laptop): M1 to M11 all passed.** Log evidence: M5 offline alert `607a3ce1` delivered on attempt 7; M6 second instance exited; M7 tamper event logged; M8 `state.json.bad` kept on repair; M9 logon autostart ran `pythonw.exe` with the encrypted password; M10 tray states matched `status`; M11 log lines have no password, no public IP and masked addresses.
+
 ## 6. Current gaps (2026-12-01)
 
 These are not failures. They are the list of what is not yet proven, so no one reads a green CI run as more than it is.
 
 | Gap | Affects | Status |
 |---|---|---|
-| FR-12 on the real device: manual steps M7 and M8 | FR-12 | Not verified on the device |
+| FR-12 on the real device: manual steps M7 and M8 | FR-12 | Verified on the device 2026-12-01 (M7, M8 passed) |
 | FR-14 logon read: M9 with the stored password | FR-14, NFR-19 | Not verified. Owner reported a send after restart on 2026-11-30; not checked against the log. **Sponsor waiver for v1.1.0 (2026-12-01): the plain-text `config.toml` fallback stays, with its warning, until v2.0** |
-| Autostart not installed on the laptop | FR-15, M9 | Open. `status` reports it as NOT installed |
+| Autostart not installed on the laptop | FR-15, M9 | Closed 2026-12-01: autostart installed and M9 passed |
 | Real data folder not tested with new code | FR-12, FR-13 | Open. Only temporary folders were used |
-| Tray on screen after FR-12 | M10 | Not checked |
+| Tray on screen after FR-12 | M10 | Closed 2026-12-01: M10 passed |
 | Log rotation | FR-10 | Not verified on the device. **Sponsor waiver for v1.1.0 (2026-12-01): deferred past v1.1.0** |
 | Screenshot and alert timing | NFR-01, FR-13 | Capture measured 2026-12-01: n=50, min 0.164 s, median 0.172 s, p95 0.183 s, max 0.266 s (`take_screenshot()` only, not timed from a real keypress) |
 | Linux run | NFR-18 | Green on GitHub (run 46647517071, 2026-12-01). Not run on a Linux machine of the owner's; the `evdev` build tools are installed by an explicit `apt-get` step, not checked on a laptop |

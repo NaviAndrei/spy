@@ -4,11 +4,15 @@ All notable changes to spy are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers
 follow [Semantic Versioning](https://semver.org/).
 
-No release tag exists yet, so the Unreleased section holds all work since the
-first commit. Requirement IDs (FR-nn, NFR-nn) refer to
+Version 1.1.0 holds all work since the first commit, because no release existed
+before it. Requirement IDs (FR-nn, NFR-nn) refer to
 [the requirements](docs/sdlc/requirements-srs.md).
 
 ## [Unreleased]
+
+### Added
+
+## [1.1.0] - 2026-12-01
 
 ### Added
 
@@ -66,4 +70,5 @@ first commit. Requirement IDs (FR-nn, NFR-nn) refer to
 - Log lines never contain the password or the public IP address, and email
   addresses are masked.
 
-[Unreleased]: https://github.com/NaviAndrei/spy/commits/main
+[Unreleased]: https://github.com/NaviAndrei/spy/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/NaviAndrei/spy/releases/tag/v1.1.0

@@ -27,10 +27,10 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-09 | `status` shows armed state, last alert, watcher liveness, last send result and pending count | M | v1 | Implemented | US-05 |
 | FR-10 | Write rotating structured logs with address redaction and crash capture | S | v1 | Implemented | US-06 |
 | FR-11 | Run at most one agent per user session | M | v1.1 | Implemented | US-07 |
-| FR-12 | Change state transactionally; unreadable state must be reported and must not silently disarm | M | v1.1 | Implemented (2026-12-01): the tamper event is a log line; emailing it is FR-22 | US-07 |
+| FR-12 | Change state transactionally; unreadable state must be reported and must not silently disarm | M | v1.1 | Implemented and verified on the device 2026-12-01 (M7, M8): the tamper event is a log line; emailing it is FR-22 | US-07 |
 | FR-13 | Take the screenshot before any network call, and send mail off the detection loop | M | v1.1 | Implemented | US-08 |
 | FR-14 | Store the email credential encrypted for the current user, never in `config.toml` | M | v1.1 | Partly: `set-password` stores it with DPAPI; a plain-text line in `config.toml` still works, with a warning, until v2.0. **Sponsor waiver for v1.1.0, 2026-12-01:** the fallback stays in v1.1.0 | US-09 |
-| FR-15 | `status` reports whether autostart is installed | M | v1.1 | Implemented | US-05 |
+| FR-15 | `status` reports whether autostart is installed | M | v1.1 | Implemented and verified on the device 2026-12-01 (M1, M9) | US-05 |
 | FR-16 | Store events and incidents in a local database; record sensor events only while armed | M | v2.0 | Planned | US-10 |
 | FR-17 | Detect session lock, unlock, logon and logoff | M | v2.0 | Planned | US-11 |
 | FR-18 | Detect device arrival and removal | M | v2.0 | Planned | US-11 |
