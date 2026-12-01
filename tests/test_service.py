@@ -10,6 +10,7 @@ from spy import service
 from spy.capture import AlertDetails
 from spy.config import AlertConfig, Config, DetectorConfig, EmailConfig
 from spy.detector import FakeDetector
+from spy.health import HealthReporter, read_health
 from spy.outbox import MAX_PENDING, Outbox
 from spy.state import StateStore
 
@@ -445,3 +446,93 @@ def test_stop_does_not_wait_for_a_stalled_send(mail, store, outbox, monkeypatch)
         send.let_go.set()
     sender.join(5)
     assert not sender.is_alive()
+
+
+# FR-12: safe state changes.
+
+
+def test_disarm_during_capture_is_not_sent(mail, store, outbox, monkeypatch):
+    def screenshot_while_disarming():
+        store.disarm()
+        return b"png"
+
+    monkeypatch.setattr(service, "take_screenshot", screenshot_while_disarming)
+    watcher, detector = make_watcher(store, outbox)  # no alert delay
+    detector.bump(1001.0)
+    run(watcher, 1002, 1010)
+
+    assert mail.sent == []
+    assert list(outbox.directory.iterdir()) == []
+    assert store.load().armed is False
+
+
+def test_quick_disarm_and_rearm_cancels_the_held_alert(mail, store, outbox):
+    watcher, detector = make_watcher(store, outbox, alert_delay=10)
+    detector.bump(1001.0)
+    watcher.step(1002.0)
+    store.disarm()
+    store.arm()  # the watcher never saw "disarmed"
+    run(watcher, 1003, 1030)
+
+    assert mail.sent == []
+    assert list(outbox.directory.iterdir()) == []
+
+
+def test_a_bad_file_keeps_watching_and_is_not_overwritten(mail, store, outbox):
+    watcher, detector = make_watcher(store, outbox, alert_delay=10)
+    detector.bump(1001.0)
+    watcher.step(1002.0)
+    store.path.write_bytes(b"{")  # damaged while an alert is held
+    run(watcher, 1003, 1020)
+
+    assert mail.sent == [b"png"]
+    assert store.path.read_bytes() == b"{"
+    detector.bump(1030.0)
+    run(watcher, 1031, 1050)  # cooldown is remembered without the file
+    assert len(mail.sent) == 1
+
+
+def test_a_failed_record_does_not_alert_twice(mail, store, outbox, monkeypatch):
+    watcher, detector = make_watcher(store, outbox)
+
+    def refuse(_state):
+        raise PermissionError("read only")
+
+    monkeypatch.setattr(store, "_write", refuse)
+    detector.bump(1001.0)
+    run(watcher, 1002, 1100)
+
+    assert mail.sent == [b"png"]
+
+
+def test_a_future_alert_time_does_not_silence_alerts(mail, store, outbox):
+    store.record_alert(5_000_000.0)  # the clock was set back since
+    watcher, detector = make_watcher(store, outbox)
+    detector.bump(1001.0)
+    run(watcher, 1002, 1010)
+
+    assert mail.sent == [b"png"]
+
+
+def test_health_reports_what_the_watcher_holds(store, outbox, tmp_path, monkeypatch):
+    reporter = HealthReporter(tmp_path / "health.json")
+    stop = threading.Event()
+    steps = []
+
+    def step(self, _now):
+        steps.append(1)
+        self.store.load()
+        self._armed_since = 1.0
+        if len(steps) == 2:
+            stop.set()
+
+    monkeypatch.setattr(service.Watcher, "step", step)
+    monkeypatch.setattr(service.Sender, "step", lambda _self, _now: None)
+    store.path.write_bytes(b"{")
+    cfg = type("Cfg", (), {"detector": DetectorConfig(0.01)})()
+
+    service.run_forever(None, store, cfg, outbox, reporter, stop)
+
+    health = read_health(reporter.path)
+    assert health.armed is True
+    assert health.state_problem

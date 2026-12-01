@@ -95,3 +95,14 @@ def test_stop_is_safe(tmp_path, monkeypatch, started):
         notice.start()
     notice.stop()
     assert not notice._thread.is_alive()
+
+
+def test_tray_tooltip_says_the_state_is_unreadable(tmp_path):
+    store = StateStore(tmp_path / "state.json")
+    assert tray.tooltip_for(store) == banner.TOOLTIP_DISARMED
+    store.arm()
+    store.path.write_bytes(b"{")
+
+    text = tray.tooltip_for(store)
+
+    assert "ARMED" in text and "unreadable" in text and len(text) <= 127

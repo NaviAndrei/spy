@@ -21,6 +21,10 @@ NOTICE = (
 # Windows cuts tray tooltips off at 127 characters.
 TOOLTIP_ARMED = "spy: ARMED. This computer is monitored: screen, time and location are recorded."
 TOOLTIP_DISARMED = "spy: disarmed"
+TOOLTIP_ARMED_UNREADABLE = (
+    "spy: ARMED, state file unreadable. This computer is monitored."
+)
+TOOLTIP_DISARMED_UNREADABLE = "spy: disarmed, state file unreadable"
 POLL_MS = 500
 
 

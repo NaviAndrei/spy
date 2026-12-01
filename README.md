@@ -188,7 +188,22 @@ Get-Content "$env:APPDATA\spy\logs\spy.log" -Tail 20
 
 `python -m spy status` shows whether the watcher is running (it writes a
 heartbeat to `health.json`) and whether the last alert email was sent. The
-other commands don't write to the log.
+other commands don't write to the log, except to add one line when they turn
+down a second `run` or replace a damaged state file.
+
+## If the state file is damaged
+
+spy keeps the armed state in `%APPDATA%\spy\state.json`. If that file cannot be
+read, or disappears, a running watcher **stays as it was** and logs one error
+marked `tamper`. It does not write over the file. `status` shows `armed: UNKNOWN`
+with the reason and what the watcher holds, and the tray tooltip says so.
+
+To repair it, run `python -m spy arm` or `python -m spy disarm`. The old file is
+copied to `state.json.bad` first. `run` does the same at start and begins
+disarmed.
+
+This does not catch someone who writes a valid file by hand, or deletes it while
+spy is stopped. After updating spy, Quit it in the tray and start it again.
 
 ## Development / running the tests
 

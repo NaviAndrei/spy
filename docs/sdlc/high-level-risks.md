@@ -33,8 +33,8 @@ Found by reading the code on 2026-11-29. Except for the certificate check, which
 |---|---|---|---|
 | `starttls()` was called without a context, so certificate and host name checks were off. **Fixed 2026-11-29** | `spy/notifier.py` | [V] | R-18 |
 | No single-instance guard; a second `run` disarms and both instances can send. **Fixed 2026-11-30** (ADR-015) | `spy/__main__.py` | [I] | R-15 |
-| State is read, changed and written without a lock, so recording an alert can undo a disarm made at the same moment | `spy/state.py` | [I] | R-15 |
-| An unreadable state file counts as disarmed | `spy/state.py` | [V] | R-01 |
+| State is read, changed and written without a lock, so recording an alert can undo a disarm made at the same moment. **Fixed 2026-12-01** (FR-12): every read and write holds `state.lock` | `spy/state.py` | [I] | R-15 |
+| An unreadable state file counts as disarmed. **Fixed 2026-12-01** (FR-12): the last known state is kept and reported. A valid hand edit, or deletion while spy is stopped, is still not detected (FR-22) | `spy/state.py` | [V] | R-01 |
 | The IP lookup runs before the screenshot, delaying capture when the network is slow. **Fixed 2026-11-30** (FR-13) | `spy/service.py`, `spy/capture.py` | [V] order; delay size [I] | R-01 |
 | The app password is stored in plain text. **Partly fixed 2026-11-30**: `set-password` stores it with DPAPI; a plain-text line still works, with a warning, until v2.0 | `spy/config.py`, `spy/vault.py` | [V] | R-04 |
 | Unsent screenshots have no age limit and are not encrypted. **Fixed 2026-11-30**: encrypted with DPAPI, deleted after 7 days while spy runs | `spy/outbox.py` | [V] | R-02, R-03 |

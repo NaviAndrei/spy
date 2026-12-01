@@ -23,7 +23,7 @@ from spy.health import HealthReporter
 from spy.logging_setup import expire_logs
 from spy.notifier import send_alert
 from spy.outbox import Outbox, PendingAlert, UnreadableAlert
-from spy.state import StateStore
+from spy.state import State, StateStore
 
 log = logging.getLogger("spy.service")
 
@@ -44,27 +44,47 @@ class Watcher:
         self.outbox = outbox
         self._armed_since: float | None = None  # None while disarmed
         self._held: PendingAlert | None = None  # detected, still cancellable
+        self._disarms: int | None = None  # disarm count at the last look
+        self._alerted_at = 0.0  # in memory too, in case it cannot be stored
+
+    @property
+    def armed(self) -> bool:
+        return self._armed_since is not None
 
     def step(self, now: float) -> None:
         state = self.store.load()
+        if self._disarms is not None and state.disarms > self._disarms:
+            self._on_disarmed()  # disarmed and armed again between two looks
+        self._disarms = state.disarms
         if not state.armed:
             self._on_disarmed()
         else:
             if self._armed_since is None:
                 self._armed_since = now
                 log.info("Armed")
+            in_memory = State(last_alert_ts=self._alerted_at).alerted_at(now)
+            last = State(last_alert_ts=max(state.alerted_at(now), in_memory))
             if (
                 self._held is None
-                and self._has_new_activity(now, state.last_alert_ts)
-                and not state.in_cooldown(now, self.cfg.alert.cooldown_seconds)
+                and self._has_new_activity(now, last.last_alert_ts)
+                and not last.in_cooldown(now, self.cfg.alert.cooldown_seconds)
             ):
                 self._held = self._capture(now)
             if self._held is not None and now >= self._held.next_attempt_ts:
-                # Past the point of cancelling. Only this thread releases, and
-                # only after seeing spy still armed.
-                self.outbox.release(self._held.alert_id)
-                self._held = None
-                self.store.record_alert(now)
+                self._release(now, state.disarms)
+
+    def _release(self, now: float, disarms: int) -> None:
+        """Past the point of cancelling. Only this thread releases, and only if
+        spy was not disarmed meanwhile, for instance during the capture."""
+        assert self._held is not None
+        alert_id = self._held.alert_id
+        if self.store.release_if_armed(
+            now, disarms, lambda: self.outbox.release(alert_id)
+        ):
+            self._held = None
+            self._alerted_at = now
+        else:
+            self._on_disarmed()
 
     def _on_disarmed(self) -> None:
         if self._held is not None:
@@ -217,8 +237,12 @@ def run_forever(
         name="sender",
         daemon=True,
     ).start()
+    def report() -> None:
+        health.beat()
+        health.record_state(watcher.armed, store.problem)
+
     try:
         _repeat("Watcher", watcher.step, interval, stop,
-                before=None if health is None else health.beat)
+                before=None if health is None else report)
     finally:
         stop.set()  # without a watcher there is nothing left to send for

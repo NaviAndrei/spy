@@ -382,7 +382,9 @@ The v1 pattern stays: a failure is logged once per failing streak, work already 
 | Authentication rejected | Same retry, plus a tray warning |
 | Database locked | Busy timeout, then retry the step |
 | Database corrupt | Move aside, start a new chain, send a tamper notice, start disarmed |
-| State unreadable while running | Keep the last known state, record a tamper event (FR-12) |
+| State unreadable while running | Keep the last known state, do not write over the file, log one error marked `tamper` (FR-12); `status` and the tray tooltip report it |
+| State unreadable at start, or on `arm`/`disarm` | Copy it to `state.json.bad` and write a new one; `run` starts disarmed, in memory if it cannot write |
+| State cannot be written | `arm`/`disarm` print an error and exit 1; the tray logs it |
 | Disk full | Evict sent evidence; if still full, send text only |
 | Uncaught exception | Existing crash hooks log it |
 
@@ -607,7 +609,7 @@ Three stay unticked. Personal-data flows was ticked on 2026-11-30.
 | IP lookup | HTTPS request to ipinfo.io, made by the sender thread after the screenshot is stored (since FR-13, 2026-11-30) | Matches section 2.4 |
 | Email | Verified TLS; host name in the subject; time, host name, IP and location in the body; one PNG | Matches; mailbox copies stay until deleted by hand |
 | Logs | No IP, location or address appeared in the traced run. The start line holds the config path, which contains the Windows user name. Rotated by size; lines older than 30 days are dropped at start and every 60 s | Matches the 30-day limit while spy runs. A mail server error that quotes the IP would be logged [I] |
-| `state.json`, `health.json` | Armed flag, last alert time; process ID, heartbeat, last send result | No personal content beyond timing |
+| `state.json`, `health.json` | Armed flag, last alert time, disarm count; process ID, heartbeat, last send result, what the watcher holds and any state read error (since FR-12; the error can include the file path) | No personal content beyond timing |
 
 **Why "Personal-data flows match section 4.4" is ticked**
 - Each section 4.4 mitigation is in place for v1 within the limits below: retention of 30 and 7 days, encryption, erase, TLS, armed-only recording and the banner. "Use only on your own devices, do not share" is a rule in the README, not something code enforces.

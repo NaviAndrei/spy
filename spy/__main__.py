@@ -34,7 +34,7 @@ from spy.config import (
     remove_plaintext_password,
 )
 from spy.detector import get_default_detector
-from spy.health import HealthReporter, default_health_path, read_health
+from spy.health import Health, HealthReporter, default_health_path, read_health
 from spy.instance import AlreadyRunning, InstanceLock, default_lock_path
 from spy.logging_setup import (
     default_log_path,
@@ -62,28 +62,44 @@ def _store() -> StateStore:
 
 
 def cmd_arm(_args: argparse.Namespace) -> int:
-    state = _store().arm()
-    print(f"Armed. (armed={state.armed})")
-    return 0
+    return _switch(armed=True)
 
 
 def cmd_disarm(_args: argparse.Namespace) -> int:
-    state = _store().disarm()
-    print(f"Disarmed. (armed={state.armed})")
+    return _switch(armed=False)
+
+
+def _switch(armed: bool) -> int:
+    """Says "Armed" or "Disarmed" only once it has been written."""
+    store = _store()
+    try:
+        state = store.arm() if armed else store.disarm()
+    except OSError as e:
+        verb = "arm" if armed else "disarm"
+        print(f"Could not {verb}: {e}", file=sys.stderr)
+        return 1
+    if store.repaired:
+        message = f"The state file was unreadable and was replaced ({store.repaired})."
+        log_beside_writer(message)
+        print(message)
+    print(f"{'Armed' if armed else 'Disarmed'}. (armed={state.armed})")
     return 0
 
 
 def cmd_status(_args: argparse.Namespace) -> int:
-    state = _store().load()
-    print(f"armed: {state.armed}")
-    if state.last_alert_ts:
-        last = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(state.last_alert_ts))
-        print(f"last alert: {last}")
+    store = _store()
+    state = store.load()
+    if store.problem:
+        print(f"armed: UNKNOWN (state file unreadable: {store.problem})")
+        print("last alert: unknown")
     else:
-        print("last alert: never")
+        print(f"armed: {state.armed}")
+        print(f"last alert: {_when(state.last_alert_ts)}")
     health = read_health(default_health_path())
     if health is not None and health.is_alive(time.time()):
         print(f"watcher: running (pid {health.pid})")
+        if store.problem or health.state_problem:
+            _print_watcher_state(health)
         if health.last_send_ok is not None:
             print(f"last send: {'ok' if health.last_send_ok else 'FAILED'}")
     else:
@@ -93,6 +109,24 @@ def cmd_status(_args: argparse.Namespace) -> int:
     print(f"password: {password_status()}")
     print(f"log file: {default_log_path()}")
     return 0
+
+
+def _when(timestamp: float) -> str:
+    if not timestamp:
+        return "never"
+    try:
+        return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(timestamp))
+    except (OverflowError, OSError, ValueError):
+        return "unknown"
+
+
+def _print_watcher_state(health: Health) -> None:
+    if health.armed is None:
+        print("watcher holds: unknown (restart the watcher so it reports this)")
+    else:
+        print(f"watcher holds: {'armed' if health.armed else 'disarmed'}")
+    if health.state_problem:
+        print(f"watcher state problem: {health.state_problem}")
 
 
 def _autostart() -> str:
@@ -302,7 +336,7 @@ def _watch() -> int:
         log.warning(PLAIN_TEXT_WARNING)
 
     store = _store()
-    store.disarm()  # the armed state persists on disk; never start armed
+    store.start_disarmed()  # the armed state persists on disk; never start armed
     detector = get_default_detector()
     health = HealthReporter(default_health_path())
 

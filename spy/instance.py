@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import os
 import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from spy.config import app_data_dir
@@ -68,6 +70,27 @@ class InstanceLock:
             _unlock(fd)
         finally:
             os.close(fd)
+
+
+@contextmanager
+def file_lock(path: Path, timeout: float):
+    """Hold the lock at `path` for a short piece of work, waiting for it up to
+    `timeout` seconds. Raises TimeoutError, or another OSError if the lock file
+    cannot be used."""
+    lock = InstanceLock(path)
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            lock.acquire()
+            break
+        except AlreadyRunning:
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"{path.name} stayed locked") from None
+            time.sleep(0.005)
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 def default_lock_path() -> Path:

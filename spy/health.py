@@ -24,6 +24,9 @@ class Health:
     pid: int = 0
     heartbeat_ts: float = 0.0  # 0.0 means "stopped"
     last_send_ok: bool | None = None  # None means "no alert this run"
+    # What the watcher is acting on. None: written by an older version.
+    armed: bool | None = None
+    state_problem: str | None = None  # why it cannot read the state file
 
     def is_alive(self, now: float) -> bool:
         return self.heartbeat_ts > 0.0 and (now - self.heartbeat_ts) < STALE_AFTER_SECONDS
@@ -45,6 +48,13 @@ class HealthReporter:
         with self._lock:
             if now - self.health.heartbeat_ts >= HEARTBEAT_SECONDS:
                 self.health.heartbeat_ts = now
+                self._write()
+
+    def record_state(self, armed: bool, problem: str | None) -> None:
+        with self._lock:
+            if (armed, problem) != (self.health.armed, self.health.state_problem):
+                self.health.armed = armed
+                self.health.state_problem = problem
                 self._write()
 
     def record_send(self, ok: bool) -> None:
