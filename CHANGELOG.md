@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to spy are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and version numbers
+follow [Semantic Versioning](https://semver.org/).
+
+No release tag exists yet, so the Unreleased section holds all work since the
+first commit. Requirement IDs (FR-nn, NFR-nn) refer to
+[the requirements](docs/sdlc/requirements-srs.md).
+
+## [Unreleased]
+
+### Added
+
+- Only one watcher runs per Windows user. A second `python -m spy run` exits
+  and leaves the running watcher alone (FR-11).
+- Screenshots are taken before any network call, so an alert with a slow or
+  offline network still carries the picture. The location lookup is given up
+  after a limit instead of holding the alert (FR-13).
+- `python -m spy set-password` stores the Gmail App Password encrypted for the
+  current Windows user. `set-password --from-config` moves an existing
+  plain-text password out of `config.toml` (FR-14).
+- `python -m spy status` reports whether the autostart shortcut is installed
+  (FR-15).
+- Automated checks in CI on every push to `main`: the ruff linter and the
+  pytest suite, run on Windows.
+
+### Changed
+
+- Changes to the armed state are made one at a time across processes. A
+  disarm made while an alert is being recorded is no longer lost (FR-12).
+- Mail is sent on a separate thread, so a slow mail server no longer delays
+  detection of the next input (FR-13).
+- The encrypted outbox holds unsent screenshots for at most 7 days, and log
+  lines are dropped after 30 days (NFR-10).
+
+### Fixed
+
+- An unreadable or missing `state.json` no longer counts as disarmed. The
+  running watcher keeps its last known state and logs a tamper error. `status`
+  shows the armed state as UNKNOWN with the reason. The damaged file is kept as
+  `state.json.bad` when it is repaired by `arm` or `disarm` (FR-12).
+- Mail is sent only after the mail server's certificate and host name have been
+  checked (NFR-19).
+- Each input event raises at most one alert.
+- A watcher that starts with a damaged state file now starts disarmed and says
+  why.
+- Input detection keeps working after the system's tick counter wraps around.
+
+### Security
+
+- The Gmail App Password is no longer needed in plain text. It is protected for
+  the current Windows user with the Windows data protection API (FR-14).
+- Unsent screenshots are encrypted on disk, and leftover files are removed after
+  the retention period (part of FR-29 and FR-24).
+- Log lines never contain the password or the public IP address, and email
+  addresses are masked.
+
+[Unreleased]: https://github.com/NaviAndrei/spy/commits/main

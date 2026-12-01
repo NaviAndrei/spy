@@ -1,0 +1,117 @@
+# spy HIDS: Test Plan
+
+Related: [Requirements](requirements-srs.md) · [Design](system-design-sdd.md) · [Risks](high-level-risks.md) · [Charter](project-charter.md) · [Operations](../runbooks/operations.md) · [Release](../runbooks/release.md)
+
+Evidence labels are defined in the [charter](project-charter.md). Every requirement's test names are in [SRS section 6](requirements-srs.md#6-traceability). This plan says how tests are run and what is still not covered. It does not repeat the mapping.
+
+## 1. Scope
+
+This plan covers the spy agent as it is in the repository today (v1 and v1.1 work, FR-01 to FR-15) and the test approach for v2.0 and v2.1. It covers:
+
+- Automated tests in `tests/`, run by pytest.
+- The lint check, run by ruff.
+- The secret check, `tests/test_no_secrets.py`.
+- Manual checks on a real Windows 11 laptop, which automated tests cannot reach: the tray icon, the real screenshot, real input, real mail delivery and autostart at logon.
+
+It does not cover the optional localhost review API (v2.1), which has no code yet. Its test approach is in section 7.
+
+## 2. Test levels
+
+| Level | What it proves | Where it runs | Tool | Current state |
+|---|---|---|---|---|
+| Unit | One module's rule, with Windows calls and mail replaced by fakes | CI and laptop | pytest | 227 tests collected and passing on 2026-12-01 [V] |
+| Integration in one process | Several modules together: the service loop with a real outbox and state file in a temporary folder | CI and laptop | pytest, `tmp_path` | Part of the unit suite |
+| Multi-process | Two `spy run` processes, the lock and the disarm from another process | CI (Windows) | pytest with subprocesses | Covered by `test_instance.py`, `test_main.py` and `test_state.py` |
+| Static | Lint and unused code | CI | ruff 0.16.8, pinned in `.github/workflows/ci.yml` | Passing [V] |
+| Secret | No credential in the repository | CI | `tests/test_no_secrets.py` | Passing [V] |
+| Manual, device | Behaviour that needs the real desktop, network and mailbox | The laptop, recorded by hand | Checklist in section 5 | Partly done (see section 6) |
+| Timing | Latency and resource budgets (NFR-01 to NFR-06) | The laptop | Timed script and performance counters | Not run for v1.1 |
+| Security | API negative tests, scans, ZAP (v2.1) | CI and laptop | Later release | Planned |
+
+## 3. Environments
+
+| Environment | Operating system | Python | Used for |
+|---|---|---|---|
+| CI | `windows-latest` on GitHub Actions | 3.12 | Every push to `main` |
+| Laptop | Windows 11 Pro, owner's account | 3.12 in the repository's `.venv` | Manual checks and release smoke test |
+| Linux | Not in place | n/a | Planned for NFR-18. Some tests are Windows-only and would be skipped |
+
+Two tests need Windows and are named in `ci.yml`: `test_real_detector_reports_a_past_timestamp` and `test_screenshot_uses_no_deprecated_call`. The lint check does not depend on the platform. An autouse fixture in `tests/conftest.py` points `APPDATA` at a temporary folder and replaces DPAPI with a stand-in, so tests do not touch the real data folder or the real user's encryption key.
+
+## 4. Automated test rules
+
+- **A defect gets a failing test before the fix** (charter section 7.4). The test name should say what must hold.
+- **No test calls the real mail server, the real IP lookup or the real screen.** SMTP is replaced with a mock (for example `test_send_alert_uses_gmail_smtp_with_starttls_and_login`). A test that needs the real network is a manual check.
+- **Time is injected.** Retention, cooldown and backoff tests move a fake clock. They must not sleep for real minutes.
+- **Tests write only to temporary folders.** A test that touches `%APPDATA%\spy` is a defect.
+- **Secrets never appear in test output or fixtures.** Use obviously fake values, and never a real address or password.
+- **Skips are named.** CI runs with `-rs`, so every skipped test shows its reason.
+- **Failures are reported with the output.** A red run is not released, and a flaky test is treated as a defect, not retried until green.
+
+## 5. Manual device checklist
+
+Run this on the laptop before each release tag (release gate, [charter section 6](project-charter.md#6-exit-gates)). Use a test mailbox or the owner's own mailbox with the alert recipient set to the owner. Record each line with the date and the result in the release notes, not in the repository's logs.
+
+| # | Step | Expected | Checks |
+|---|---|---|---|
+| M1 | `python -m spy status` before anything | Disarmed, watcher not running or running, password encrypted, autostart as installed | FR-02, FR-09, FR-14, FR-15 |
+| M2 | `python -m spy test-email` | A test mail arrives within a minute | FR-07, NFR-19 |
+| M3 | Start `python -m spy run` in a window. Arm. Wait out the arm delay. Move the mouse | One alert after the hold delay, with a screenshot, time, host, IP and location | FR-03, FR-04, FR-05, FR-06 |
+| M4 | Arm, move the mouse, then disarm within the hold delay | No alert mail. The log has "Alert cancelled by disarm". No cancellation email is sent yet; that notice belongs to FR-22, which is planned | FR-06 |
+| M5 | Disconnect the network. Arm and trigger an alert. Wait 60 s. Reconnect | The alert is delivered after reconnection; `status` shows the pending count fall to zero | FR-08, NFR-09 |
+| M6 | Start a second `python -m spy run` | It exits with a message and the first watcher keeps running | FR-11 |
+| M7 | Damage `state.json` (copy it aside first). Check `status` and the log | `status` shows UNKNOWN with the reason; the file is not overwritten; the log has a tamper line | FR-12 |
+| M8 | Repair with `python -m spy disarm`. Confirm `state.json.bad` exists | Armed state is disarmed; the damaged copy is kept | FR-12 |
+| M9 | Quit from the tray, then log off and back on with autostart installed | Watcher is running again and disarmed | FR-02, FR-15, FR-14 (logon read, see section 6) |
+| M10 | Tray icon and tooltip while armed, disarmed and UNKNOWN | Icon and tooltip match `status` | FR-01, FR-12 |
+| M11 | Check `%APPDATA%\spy\logs\spy.log` after the run | JSON lines, no password, no public IP, email addresses masked | FR-10, NFR-11 |
+
+Record each step as passed, failed or not run. A step that was not run stays marked as not run.
+
+## 6. Current gaps (2026-12-01)
+
+These are not failures. They are the list of what is not yet proven, so no one reads a green CI run as more than it is.
+
+| Gap | Affects | Status |
+|---|---|---|
+| FR-12 on the real device: manual steps M7 and M8 | FR-12 | Not verified on the device |
+| FR-14 logon read: M9 with the stored password | FR-14, NFR-19 | Not verified. Owner reported a send after restart on 2026-11-30; not checked against the log |
+| Autostart not installed on the laptop | FR-15, M9 | Open. `status` reports it as NOT installed |
+| Real data folder not tested with new code | FR-12, FR-13 | Open. Only temporary folders were used |
+| Tray on screen after FR-12 | M10 | Not checked |
+| Log rotation | FR-10 | Not verified on the device |
+| Screenshot and alert timing | NFR-01, FR-13 | Not measured. Spike S4 is the planned measurement |
+| Linux run | NFR-18 | Not in place |
+| Coverage | NFR-16 | Not measured. The 80% target applies from v2.0 |
+| CI for commit `3689536` | All | Not checked when this plan was written |
+| Old files in the outbox from earlier runs | FR-08, FR-24 | Not checked. Expires after 7 days or with `erase --all` |
+
+## 7. Future tests (planned, not yet written)
+
+- **FR-16 to FR-25, v2.0:** fake sensor events for session lock, device arrival and process start; table-driven tests for rules; tamper cases for the hash chain; clock-injected tests for retention and the 100-per-day limit; a synthetic load test for NFR-04 (1,000 events in 10 s, none lost).
+- **NFR-02 and NFR-03:** timed integration test for event to incident, and 20 live send trials on a working network.
+- **NFR-05 and NFR-06:** a 10-minute performance sample while armed and idle.
+- **NFR-13:** install and run from a standard account, with no elevation.
+- **NFR-12 and FR-26 to FR-28, v2.1:** negative tests for the localhost API (missing token, wrong Host, wrong Origin, CORS requested, idle shutdown after 15 min), an ASVS Level 1 checklist, and a ZAP baseline against the local API.
+- **Scans, planned:** Bandit, gitleaks and pip-audit in CI, once configured. Until then the secret test is the only secret check.
+
+## 8. Entry and exit criteria
+
+**To start a release test run:** the commit to be tagged is on `main`, CI is green for it, and the working tree is clean.
+
+**To pass a release:**
+- All Must requirements of the release pass their acceptance checks in the SRS. Each acceptance check is either an automated test named in section 6 of the SRS or a manual step in section 5 of this plan.
+- Every manual step for the release is recorded as passed.
+- Every gap in section 6 that the release depends on is closed or accepted in writing by the sponsor.
+- No open High finding from scanners. This check cannot pass until a scanner is configured; see [charter section 6](project-charter.md#6-exit-gates).
+
+## 9. Defect handling
+
+1. Record the failure: the test name or the manual step, the date, the output, and the commit.
+2. Write a failing test that shows it, or, for a manual-only defect, write a short note of the steps.
+3. Commit the fix with its test, following the commit format in the owner's git rules.
+4. Re-run the full suite and ruff. A fix is done when the suite is green and the manual step, if any, is repeated.
+
+## 10. Roles
+
+One person holds every role (charter section 4). The test plan is therefore not a second opinion. Its value is that the checks are written down before the change and can be repeated.
