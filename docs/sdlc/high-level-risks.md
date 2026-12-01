@@ -20,7 +20,7 @@ Likelihood (L) and impact (I) are judgment scores from 1 to 5. Score = L × I. *
 | 12 | R-08 | Technical | Antivirus flags the agent as spyware or a keylogger [U] | 2 | 4 | 8 | The Windows path uses no keyboard hooks [V]; install `pynput` only off Windows; run from source | v1.1 | ADR-007 |
 | 13 | R-11 | Technical | Queue overflow drops the earliest, most useful evidence (v1 drops the oldest first [V]) | 2 | 4 | 8 | Never drop the first 5 unsent incidents; raise the cap to 100 | v2.0 | T-09, NFR-09 |
 | 14 | R-12 | Schedule | Milestones slip for lack of time | 4 | 2 | 8 | v1.1 and v2.0 each stand alone; v2.1 can be dropped | all | |
-| 15 | R-13 | Security | A compromised dependency runs with the user's rights | 2 | 4 | 8 | Hashed lock file, pip-audit, few dependencies | v1.1 | T-10 |
+| 15 | R-13 | Security | A compromised dependency runs with the user's rights | 2 | 4 | 8 | Planned: hashed lock file and pip-audit. In place: few dependencies, minimum versions only | v1.1 | T-10 |
 | 16 | R-14 | Security | A web page or local program reaches the review API | 2 | 4 | 8 | Off by default, token, Host and Origin checks, no CORS | v2.1 | T-11, NFR-12 |
 | 17 | R-17 | Schedule | Free-tier terms change | 2 | 2 | 4 | Gates also run locally | all | |
 | 18 | R-18 | Security | Mail was sent without verifying the server certificate. **Fixed 2026-11-29**; left over: an app password used on an untrusted network before the fix may be known | 1 | 4 | 4 | Verifying TLS context, covered by tests; revoke and reissue the password if it was used on such a network | v1.1 | T-06, NFR-19 |

@@ -37,10 +37,10 @@ There is no cloud runtime. The only cloud services are third parties and CI.
 ```mermaid
 flowchart TB
   subgraph Dev["Developer laptop"]
-    Hook["pre-push gate: tests, Bandit, gitleaks"]
+    Hook["planned pre-push gate: tests, Bandit, gitleaks"]
   end
   subgraph GH["GitHub (private repository)"]
-    CI["Actions: Linux container and Windows runner"]
+    CI["Actions: Windows runner (today); Linux container (planned)"]
     Tag["Release tag"]
   end
   subgraph Target["Each owned laptop"]
@@ -103,7 +103,7 @@ sequenceDiagram
 | Tray | `pystray`, `Pillow` | Existing |
 | HTTP out | `requests` | Existing |
 | Review UI | `http.server` plus static HTML and JavaScript | No framework; see ADR-009 |
-| Tests and gates | pytest, Bandit, gitleaks, pip-audit, ZAP | $0 |
+| Tests and gates | pytest and ruff in CI today; Bandit, gitleaks, pip-audit, ZAP planned | $0 |
 
 ## 3. Low-level design
 
@@ -498,7 +498,7 @@ S spoofing, T tampering, R repudiation, I information disclosure, D denial of se
 | T-07 | D | Network blocked or removed | Persistent queue and retry | FR-08, NFR-09 | R-16 | Theft with no reconnection |
 | T-08 | T | State file edited, or race between processes | Transactional state, audit revision, single instance, no silent disarm | FR-11, FR-12, FR-22 | R-15 | Forged audit rows |
 | T-09 | D | Flood to evict evidence or exhaust mail quota | Suppression, 100 per day cap, protected first incidents, disk cap | FR-20, FR-23, NFR-07, NFR-09 | R-11 | Later incidents may be dropped |
-| T-10 | E, T | Malicious dependency | Hashed lock file, pip-audit, Dependabot, minimal set | NFR-16, C-07 | R-13 | Zero-day packages |
+| T-10 | E, T | Malicious dependency | Planned: hashed lock file, pip-audit, Dependabot. In place: minimal set | NFR-16, C-07 | R-13 | Zero-day packages |
 | T-11 | S, I, E | Web page or local program calls the review API, DNS rebinding, CSRF, or script injection through a device or process name | Loopback, off by default, token, Host and Origin checks, no CORS, CSP, `textContent` | NFR-12 | R-14 | Same-user code can read the process |
 | T-12 | I | Other people's data kept or exposed | Armed-only recording, retention, erase, notice | NFR-10, NFR-15, FR-24 | R-02 | Mailbox copies are manual |
 | T-13 | D | Alert path fails unnoticed (credential revoked, autostart missing, sensor dead) | `status`, tray warning, live tests, monthly test email | FR-09, FR-15 | R-05, R-09 | Depends on the owner looking |
@@ -539,7 +539,7 @@ All are **Accepted** by the sign-off in section 6. Date 2026-11-29.
 | 009 Review UI | The owner wants to browse incidents | Loopback API and static page, on demand | Adds the only listening socket; `http.server` is not hardened for exposure. Fall back to a Tkinter window if NFR-12 checks cannot be met |
 | 010 LLM triage | Untrusted text, no demonstrated value | Not included | Manual triage |
 | 011 Retention | Minimise personal data | 7 days evidence, 30 days records | Old matters need `export` first (OD-2) |
-| 012 Delivery gates | No server-side enforcement at $0 | Direct to main with pre-push gates and CI | Gates can be skipped; accepted in OD-1 |
+| 012 Delivery gates | No server-side enforcement at $0 | Direct to main with CI; pre-push gates planned, none installed (2026-12-01) | Gates can be skipped; accepted in OD-1 |
 | 013 Distribution | Unsigned binaries are often flagged [U] | Run from source; no packaged build | Python required on each laptop |
 | 014 Monitoring notice | The design asked for a visible notice without saying what it is. Chosen by the owner on 2026-11-30, after the section 6 sign-off | An always-on-top banner on the primary monitor while armed, and a tray tooltip | An intruder sees it and may disarm (OD-4); it appears in screenshots; it covers a strip at the top of the screen; not shown on other monitors or the lock screen |
 | 015 Single instance | Two watchers disarm each other and lose queued alerts. Added on 2026-11-30 at the owner's request, after the section 6 sign-off; the mechanism was the implementer's choice | `spy run` holds an operating system lock on one byte of `spy.lock` in the data folder for as long as it runs | Freed by the system when the process ends; per data folder, not per logon session; an older watcher does not take it; no protection against deliberate interference |

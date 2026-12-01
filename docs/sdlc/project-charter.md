@@ -113,15 +113,15 @@ Any choice that is costly to reverse (storage, process model, privilege level, e
 
 | Practice | How it applies here |
 |---|---|
-| Infrastructure as code | No cloud exists. Versioned CI workflows, packaging and install scripts, dependency lock file |
-| Containers | Linux container for platform-independent tests only. The agent needs the interactive Windows desktop and cannot run in one |
-| CI gates | pytest (Linux and Windows), lint |
-| SAST, secrets, supply chain | Bandit, gitleaks, pip-audit, Dependabot alerts |
+| Infrastructure as code | No cloud exists. Versioned CI workflows, packaging and install scripts. Dependency lock file is planned; `requirements.txt` sets minimum versions only (2026-12-01) |
+| Containers | Planned: Linux container for platform-independent tests only. Not in place (2026-12-01). The agent needs the interactive Windows desktop and cannot run in one |
+| CI gates | pytest and ruff on Windows, in `.github/workflows/ci.yml`. Linux is planned, not in place (2026-12-01) |
+| SAST, secrets, supply chain | Planned: Bandit, gitleaks, pip-audit, Dependabot alerts. Not configured yet (2026-12-01). The secret check that runs today is the test `tests/test_no_secrets.py` |
 | DAST | ZAP baseline against the local API, from v2.1 only |
 | Where the gates run | On every push (OD-1) |
 | Threat modeling | Done at design, [SDD section 4](system-design-sdd.md#4-threat-model); revisited when a boundary changes |
 
-GitHub Free does not include branch protection or paid code security features for a private repository [V]. The gates therefore cannot block a push on the server. Enforcement is a local pre-push hook plus the release gate in section 6.
+GitHub Free does not include branch protection or paid code security features for a private repository [V]. The gates therefore cannot block a push on the server. Enforcement is planned as a local pre-push hook plus the release gate in section 6. No pre-push hook is installed yet (2026-12-01), so today the gates are CI after a push and the release gate.
 
 ## 8. Sponsor decisions
 
