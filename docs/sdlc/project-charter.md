@@ -120,8 +120,22 @@ Any choice that is costly to reverse (storage, process model, privilege level, e
 | DAST | ZAP baseline against the local API, from v2.1 only |
 | Where the gates run | On every push (OD-1) |
 | Threat modeling | Done at design, [SDD section 4](system-design-sdd.md#4-threat-model); revisited when a boundary changes |
+| Definition of Done | [Section 7.6](#76-definition-of-done) |
 
 The repository has been public since before 2026-12-01, so GitHub Free's code security features are available at no cost (OD-7). A branch ruleset on `main`, active since 2026-12-01, blocks force pushes and deletion of the branch (OD-1). It does not require pull requests or passing checks, so the gates still cannot block a push on the server. Enforcement is planned as a local pre-push hook plus the release gate in section 6. No pre-push hook is installed yet (2026-12-01), so today the gates are CI after a push and the release gate.
+
+### 7.6 Definition of Done
+A story or task is done only when all are true. The checks run from the repository folder; the commands are in the [release runbook](../runbooks/release.md#4-local-checks).
+- [ ] Each acceptance criterion is shown by a test or by a recorded device check
+- [ ] Negative cases from the Definition of Ready are covered
+- [ ] One logical change of about 400 changed lines or fewer, in a conventional commit that references the issue
+- [ ] The Windows, Linux and security CI jobs are green on that commit
+- [ ] At least 80% line coverage for `spy/store.py`, `spy/chain.py` and `spy/rules.py` once they exist (NFR-16, from v2.0). Measured locally with `pytest --cov=spy --cov-report=term-missing` until coverage runs in CI
+- [ ] `CHANGELOG.md` under `[Unreleased]`, the SRS traceability table and the test plan are updated
+- [ ] No secret or personal data in code, fixtures or logs
+- [ ] Self-review done within 24 hours of the change being ready (section 7.2)
+
+This is the per-change bar. A release also has to pass the [gate per release](#6-exit-gates), and a milestone adds its own exit criteria in the tracking issue.
 
 ## 8. Sponsor decisions
 

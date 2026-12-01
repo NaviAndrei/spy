@@ -17,6 +17,8 @@ Milestones are named in the charter: v1.1 (hardening), v2.0 (multi-source HIDS) 
 - `spy/__init__.py` holds the released version (`1.1.0` today). Changing it to the tag's version is part of the release commit (step 6).
 - `v1.1.0` covers all work since the first commit, because no earlier release existed. Later tags cover the changes since the previous tag.
 
+The M2 work ships as a train of pre-releases before `v2.0.0`; see section 11.
+
 ## 2. When to release
 
 Start a release only when every item below is true:
@@ -97,3 +99,40 @@ Do not delete or move a published tag. Fix forward:
 ## 10. Rollback
 
 spy is run from source, so a rollback is a checkout of an older tag on the laptop: `git checkout vX.Y.Z`, then `python -m pip install --require-hashes -r requirements.lock` (the same locked install CI uses), then restart the watcher as [operations section 9](operations.md#9-upgrading-spy) describes. Whether an older version reads state or encrypted files written by a newer one has not been tested. After a rollback, run `status` and `test-email` before relying on the watcher.
+
+## 11. Pre-releases for v2.0
+
+M2 ships as a train of pre-releases so that each increment is tagged and can be tried before `v2.0.0`. The default engine stays the v1.1 one until `rc.1`; earlier pre-releases run the new engine only with `spy run --engine v2`.
+
+| Tag | `__version__` | Cut after | Shows |
+|---|---|---|---|
+| `v2.0.0-alpha.1` | `2.0.0a1` | Sprint 3 | Input to a sealed, encrypted, emailed incident behind `--engine v2` |
+| `v2.0.0-alpha.2` | `2.0.0a2` | Sprint 4 | Rules engine and `spy verify` |
+| `v2.0.0-beta.1` | `2.0.0b1` | Sprint 5 | Session and device sensors, erase |
+| `v2.0.0-rc.1` | `2.0.0rc1` | Sprint 7 | New engine as default, migration, breaking config change |
+| `v2.0.0` | `2.0.0` | 2027-06-27 | Release gate in the M2 gate issue passed |
+
+The tag uses the Semantic Versioning spelling and `__version__` uses the Python spelling of the same version. The dates and sprint numbers are plans, tracked in the M2 tracking issue.
+
+### 11.1 Steps for alpha and beta tags
+
+1. Confirm every issue in the sprint meets the [Definition of Done](../sdlc/project-charter.md#76-definition-of-done).
+2. Run the local checks in section 4. A skip must be one the test plan names.
+3. Set `__version__` in `spy/__init__.py` to the Python spelling, for example `2.0.0a1`.
+4. Add `## [2.0.0-alpha.1] - YYYY-MM-DD` to `CHANGELOG.md` above the previous release, move the matching `[Unreleased]` entries into it, and add its link at the bottom.
+5. Commit, for example `chore(release): Prepare 2.0.0-alpha.1`, then `git pull --rebase origin main` and `git push origin main`.
+6. Wait for the `ci` workflow to be green on that commit. Do not tag before.
+7. Create and push the annotated tag: `git tag -a v2.0.0-alpha.1 -m "spy 2.0.0-alpha.1"`, then `git push origin v2.0.0-alpha.1`.
+8. Publish a GitHub pre-release with the changelog section as notes: `gh release create v2.0.0-alpha.1 --verify-tag --prerelease --title "spy 2.0.0-alpha.1" --notes-file <file>`. The `--prerelease` flag keeps it from becoming the Latest release, which stays `v1.1.0` until `v2.0.0`.
+
+A pre-release does not need the full manual device checklist. Run the steps of test plan section 5 that the increment touches, and list the rest as not run in the release notes.
+
+### 11.2 Release candidate and final
+
+- `rc.1` follows steps 1 to 8 above and also runs the whole release gate in section 3, except the 4-week trial. The trial runs on the release candidate.
+- `v2.0.0` follows sections 6 and 7 as for any release, after the gate in the M2 gate issue is passed, including the evidence table of non-functional requirements. Its GitHub Release is not marked as a pre-release.
+- A defect found in a pre-release is fixed forward in the next pre-release. Do not move or delete a published tag (section 9).
+
+### 11.3 Rolling back a pre-release
+
+Each pre-release is opt-in until `rc.1`, so the default rollback is to stop using `--engine v2`. To go further, follow section 10 with `git checkout v1.1.0`. Whether a v2 data file left in place affects v1.1 has not been tested.
