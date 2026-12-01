@@ -25,7 +25,7 @@ It does not cover the optional localhost review API (v2.1), which has no code ye
 | Static | Lint and unused code | CI | ruff 0.16.8, pinned in `.github/workflows/ci.yml` | Passing [V] |
 | Secret | No credential in the repository | CI | `tests/test_no_secrets.py` | Passing [V] |
 | Manual, device | Behaviour that needs the real desktop, network and mailbox | The laptop, recorded by hand | Checklist in section 5 | Partly done (see section 6) |
-| Timing | Latency and resource budgets (NFR-01 to NFR-06) | The laptop | Timed script and performance counters | Not run for v1.1 |
+| Timing | Latency and resource budgets (NFR-01 to NFR-06) | The laptop | Timed script and performance counters | NFR-01 capture run 2026-12-01 (50 trials). NFR-05 and NFR-06 not run for v1.1 |
 | Security | API negative tests, scans, ZAP (v2.1) | CI and laptop | Later release | Planned |
 
 ## 3. Environments
@@ -75,14 +75,14 @@ These are not failures. They are the list of what is not yet proven, so no one r
 | Gap | Affects | Status |
 |---|---|---|
 | FR-12 on the real device: manual steps M7 and M8 | FR-12 | Not verified on the device |
-| FR-14 logon read: M9 with the stored password | FR-14, NFR-19 | Not verified. Owner reported a send after restart on 2026-11-30; not checked against the log |
+| FR-14 logon read: M9 with the stored password | FR-14, NFR-19 | Not verified. Owner reported a send after restart on 2026-11-30; not checked against the log. **Sponsor waiver for v1.1.0 (2026-12-01): the plain-text `config.toml` fallback stays, with its warning, until v2.0** |
 | Autostart not installed on the laptop | FR-15, M9 | Open. `status` reports it as NOT installed |
 | Real data folder not tested with new code | FR-12, FR-13 | Open. Only temporary folders were used |
 | Tray on screen after FR-12 | M10 | Not checked |
-| Log rotation | FR-10 | Not verified on the device |
-| Screenshot and alert timing | NFR-01, FR-13 | Not measured. Spike S4 is the planned measurement |
+| Log rotation | FR-10 | Not verified on the device. **Sponsor waiver for v1.1.0 (2026-12-01): deferred past v1.1.0** |
+| Screenshot and alert timing | NFR-01, FR-13 | Capture measured 2026-12-01: n=50, min 0.164 s, median 0.172 s, p95 0.183 s, max 0.266 s (`take_screenshot()` only, not timed from a real keypress) |
 | Linux run | NFR-18 | Green on GitHub (run 46647517071, 2026-12-01). Not run on a Linux machine of the owner's; the `evdev` build tools are installed by an explicit `apt-get` step, not checked on a laptop |
-| Coverage | NFR-16 | Not measured. The 80% target applies from v2.0 |
+| Coverage | NFR-16 | Not measured. The 80% target applies from v2.0. **Sponsor waiver for v1.1.0 (2026-12-01): deferred past v1.1.0** |
 | CI for commit `3689536` | All | Not checked when this plan was written |
 | Old files in the outbox from earlier runs | FR-08, FR-24 | Not checked. Expires after 7 days or with `erase --all` |
 

@@ -29,7 +29,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-11 | Run at most one agent per user session | M | v1.1 | Implemented | US-07 |
 | FR-12 | Change state transactionally; unreadable state must be reported and must not silently disarm | M | v1.1 | Implemented (2026-12-01): the tamper event is a log line; emailing it is FR-22 | US-07 |
 | FR-13 | Take the screenshot before any network call, and send mail off the detection loop | M | v1.1 | Implemented | US-08 |
-| FR-14 | Store the email credential encrypted for the current user, never in `config.toml` | M | v1.1 | Partly: `set-password` stores it with DPAPI; a plain-text line in `config.toml` still works, with a warning, until v2.0 | US-09 |
+| FR-14 | Store the email credential encrypted for the current user, never in `config.toml` | M | v1.1 | Partly: `set-password` stores it with DPAPI; a plain-text line in `config.toml` still works, with a warning, until v2.0. **Sponsor waiver for v1.1.0, 2026-12-01:** the fallback stays in v1.1.0 | US-09 |
 | FR-15 | `status` reports whether autostart is installed | M | v1.1 | Implemented | US-05 |
 | FR-16 | Store events and incidents in a local database; record sensor events only while armed | M | v2.0 | Planned | US-10 |
 | FR-17 | Detect session lock, unlock, logon and logoff | M | v2.0 | Planned | US-11 |
@@ -54,7 +54,7 @@ Numeric targets are proposals and are **[U]** until measured on the target lapto
 
 | ID | Area | Requirement | Verification | Release | Risks |
 |---|---|---|---|---|---|
-| NFR-01 | Latency, capture | Screenshot written within 1.0 s of the triggering input, 95th percentile | 50 timed trials; spike S4 first | v1.1 | R-01 |
+| NFR-01 | Latency, capture | Screenshot written within 1.0 s of the triggering input, 95th percentile | 50 timed trials; spike S4 first. **Result 2026-12-01, capture only** (`take_screenshot()`, n=50): min 0.164 s, median 0.172 s, p95 0.183 s, max 0.266 s. Met for the capture call; not yet timed from a real keypress | v1.1 | R-01 |
 | NFR-02 | Latency, detection | Session or device event becomes a stored incident within 2 s, 95th percentile | Timed integration test | v2.0 | R-01 |
 | NFR-03 | Latency, delivery | On a working network, the mail server accepts the alert within the send delay plus 30 s, 95th percentile | 20 live trials | v2.0 | R-16 |
 | NFR-04 | Throughput | Accept 1,000 events in 10 s with none lost | Synthetic sensor load test | v2.0 | R-07 |
