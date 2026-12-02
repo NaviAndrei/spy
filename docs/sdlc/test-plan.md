@@ -84,7 +84,7 @@ These are not failures. They are the list of what is not yet proven, so no one r
 | Log rotation | FR-10 | Not verified on the device. **Sponsor waiver for v1.1.0 (2026-12-01): deferred past v1.1.0** |
 | Screenshot and alert timing | NFR-01, FR-13 | Capture measured 2026-12-01: n=50, min 0.164 s, median 0.172 s, p95 0.183 s, max 0.266 s (`take_screenshot()` only, not timed from a real keypress) |
 | Linux run | NFR-18 | Green on GitHub (run 46647517071, 2026-12-01). Not run on a Linux machine of the owner's; the `evdev` build tools are installed by an explicit `apt-get` step, not checked on a laptop |
-| Coverage | NFR-16 | Not measured. The 80% target applies from v2.0. **Sponsor waiver for v1.1.0 (2026-12-01): deferred past v1.1.0** |
+| Coverage | NFR-16 | Measured in CI on the Windows and Linux jobs since 2026-12-02 (`pytest-cov`, table in the job output). `tools/check_core_coverage.py` fails the job when `spy/store.py`, `spy/chain.py` or `spy/rules.py` is under 80% line coverage; each is checked once its file exists, so the gate has nothing to fail on until v2.0 code lands. **Sponsor waiver for v1.1.0 (2026-12-01): deferred past v1.1.0** |
 | CI for commit `3689536` | All | Not checked when this plan was written |
 | Old files in the outbox from earlier runs | FR-08, FR-24 | Not checked. Expires after 7 days or with `erase --all` |
 

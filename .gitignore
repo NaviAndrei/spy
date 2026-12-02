@@ -11,3 +11,7 @@ build/
 dist/
 # Personal learning notes, never committed
 docs/lessons/
+
+# Coverage output
+.coverage
+coverage.json

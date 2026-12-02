@@ -12,6 +12,9 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
 
 ### Added
 
+- CI measures line coverage and fails when `spy/store.py`, `spy/chain.py` or
+  `spy/rules.py` is under 80%, once each file exists (NFR-16).
+
 ## [1.1.0] - 2026-12-01
 
 ### Added
