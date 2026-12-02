@@ -166,16 +166,18 @@ erDiagram
     real ts
     text sensor
     text type
-    text attrs_json
+    text attrs_json "DPAPI-encrypted"
   }
   INCIDENT {
-    integer seq PK
-    real created_ts
+    integer seq PK "AUTOINCREMENT"
+    integer created_ts "epoch ms"
     text rule_id
     text severity
     text status
     text details_json
     text details_sha256
+    text events_sha256
+    text evidence_sha256 "null if no screenshot"
     text prev_hash
     text hash
     text verdict
@@ -196,7 +198,7 @@ erDiagram
   }
   DELIVERY {
     integer id PK
-    integer incident_seq FK
+    integer incident_seq FK "nullable"
     text state
     integer attempts
     real next_attempt_ts
@@ -223,6 +225,10 @@ erDiagram
   }
 ```
 
+**Keys and chain head.** `INCIDENT.seq` is `INTEGER PRIMARY KEY AUTOINCREMENT`, so a number is never reused after a delete. On every seal, in the same transaction as the incident row, `META` is updated with `chain_head_seq` and `chain_head_hash`. The next incident takes its `prev_hash` from them, so the chain head survives the expiry of every incident row.
+
+**Schema version.** `META` holds `schema_version` (`"1"` in v2.0). A database with an older version is migrated forward, one version at a time, inside a transaction; a failed step leaves the previous version intact. A database with a newer version is refused with a clear error and is not modified.
+
 `AGENT_STATE` holds one row. `arm` and `disarm` update it and add the `AUDIT` row in one transaction; a revision with no audit row is treated as an outside change (FR-22). Code with the same rights can forge both, so this catches casual edits only.
 
 **Incident lifecycle**
@@ -231,7 +237,7 @@ erDiagram
 stateDiagram-v2
   [*] --> capturing
   capturing --> held: sealed
-  capturing --> cancelled: disarm
+  capturing --> cancelled: disarm, sealed first
   held --> cancelled: disarm in delay
   held --> queued: delay over
   queued --> sent: accepted
@@ -242,9 +248,13 @@ stateDiagram-v2
   expired --> [*]
 ```
 
-An incident found in `capturing` at startup is sealed with what exists and queued. Tamper notices (FR-22) are incidents from the `self` sensor, so they are chained and delivered like any other. The daily summary (FR-23) is a delivery with no incident.
+An incident found in `capturing` at startup is sealed with what exists and queued. An incident cancelled by a disarm while still in `capturing` is sealed first with what exists (`evidence_sha256` is null if no screenshot was taken), then marked `cancelled`, so every `seq` is chained and `verify` finds no gap. Tamper notices (FR-22) are incidents from the `self` sensor, so they are chained and delivered like any other. The daily summary (FR-23) is a delivery with no incident, so `DELIVERY.incident_seq` is nullable.
 
-**Evidence chain.** `hash = SHA-256(canonical JSON of {seq, created_ts, rule_id, severity, details_sha256, evidence_sha256, events_sha256, prev_hash})`. The digests cover plaintext. Erasing removes the screenshot and `details_json` but keeps the digests, so the chain still verifies. Status, verdict and note are not chained. Removing the newest records is only detectable against a hash already emailed (`verify --expect`).
+**What is recorded while disarmed.** `self` events (tamper, unclean stop, dropped events) are stored whether or not the agent is armed. Armed-only recording (FR-16) applies to the sensors that observe the user: `input`, `session`, `device` and `process`.
+
+**Encryption of event data.** `EVENT.attrs_json` is encrypted at rest with DPAPI through `spy/protect.py`, the same protection as `INCIDENT.details_json`.
+
+**Evidence chain.** `hash = SHA-256(canonical JSON of {v, seq, created_ts, rule_id, severity, details_sha256, evidence_sha256, events_sha256, prev_hash})`. Canonical form, format version `v = 1`: UTF-8 JSON with `sort_keys=True`, `separators=(",", ":")` and `ensure_ascii=False`; `created_ts` is an integer in epoch milliseconds, so no floating-point formatting is involved. A null digest is the JSON `null`. The digests cover plaintext. Erasing removes the screenshot and `details_json` but keeps the digests, so the chain still verifies. Status, verdict and note are not chained. Removing the newest records is only detectable against a hash already emailed (`verify --expect`).
 
 **Migration.** On first v2.0 start: read `state.json` (armed is ignored, the agent starts disarmed), import `pending/` entries, rename the old files with a `.migrated` suffix.
 
@@ -381,6 +391,8 @@ The v1 pattern stays: a failure is logged once per failing streak, work already 
 | Send fails | Backoff 30 s doubling to 600 s (existing) |
 | Authentication rejected | Same retry, plus a tray warning |
 | Database locked | Busy timeout, then retry the step |
+| Database has a newer schema version | Refuse to open, leave it untouched, print a clear error and exit 1 |
+| Schema migration fails | Roll back the step; the previous version stays intact; report the error |
 | Database corrupt | Move aside, start a new chain, send a tamper notice, start disarmed |
 | State unreadable while running | Keep the last known state, do not write over the file, log one error marked `tamper` (FR-12); `status` and the tray tooltip report it |
 | State unreadable at start, or on `arm`/`disarm` | Copy it to `state.json.bad` and write a new one; `run` starts disarmed, in memory if it cannot write |
@@ -543,6 +555,7 @@ All are **Accepted** by the sign-off in section 6. Date 2026-11-29.
 | 013 Distribution | Unsigned binaries are often flagged [U] | Run from source; no packaged build | Python required on each laptop |
 | 014 Monitoring notice | The design asked for a visible notice without saying what it is. Chosen by the owner on 2026-11-30, after the section 6 sign-off | An always-on-top banner on the primary monitor while armed, and a tray tooltip | An intruder sees it and may disarm (OD-4); it appears in screenshots; it covers a strip at the top of the screen; not shown on other monitors or the lock screen |
 | 015 Single instance | Two watchers disarm each other and lose queued alerts. Added on 2026-11-30 at the owner's request, after the section 6 sign-off; the mechanism was the implementer's choice | `spy run` holds an operating system lock on one byte of `spy.lock` in the data folder for as long as it runs | Freed by the system when the process ends; per data folder, not per logon session; an older watcher does not take it; no protection against deliberate interference |
+| 016 Preview engine flag | v2 needs several sprints before it can replace v1, and `main` must stay releasable. Accepted 2026-12-02, after the section 6 sign-off | `spy run --engine v2` starts the v2 engine; without the flag v1 runs unchanged. Until the cutover in sprint S7, `state.json` remains the authority for the armed state | v1 fixes can still ship as `v1.1.x`; two engines exist for a time; the v2 database is not the armed-state authority yet, so v2 must read `state.json` |
 
 ## 6. Exit gate: architecture and security review before coding
 
