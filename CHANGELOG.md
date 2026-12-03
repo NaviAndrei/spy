@@ -15,6 +15,11 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
 - `spy/store.py`, the v2 SQLite database: schema version 1, ordered forward
   migrations, refusal of a newer schema, a corrupt file moved aside, and the
   armed state written together with its audit row. Nothing uses it yet (FR-16).
+- `spy/chain.py`, the evidence chain: canonical SHA-256 hashing of sealed
+  incidents (format version 1) and verification that names the first broken
+  sequence number, tolerates records expired by retention and, given an
+  expected newest hash, detects removed newest records. Nothing uses it yet
+  (FR-21).
 - CI measures line coverage and fails when `spy/store.py`, `spy/chain.py` or
   `spy/rules.py` is under 80%, once each file exists (NFR-16).
 
