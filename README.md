@@ -24,8 +24,9 @@ screenshot of what's on screen.
   in `%APPDATA%\spy\pending\` and are retried after 30 seconds, doubling up
   to 10 minutes, even after a disarm or restart. At most 20 are kept. An
   alert still waiting when you quit is sent at the next start.
-- While armed, a red **banner** at the top of the main screen says the computer
-  is monitored and what is recorded.
+- At the first activity after the arming delay, a red **banner** appears at the
+  top of the main screen and says the computer is monitored and what is
+  recorded. It stays until you disarm.
 - Each input sends **one alert email**, then
   a **60-second cooldown** (configurable) before another alert can fire, so
   your inbox isn't flooded while the intruder keeps typing.
@@ -42,9 +43,11 @@ alert if touched" is built for.
 
 ## Privacy
 
-- **Notice:** the banner shows while armed. It covers the primary monitor only,
-  cannot appear on the lock screen, and shows up in the screenshots. Anyone who
-  sees it can still disarm, because disarming needs no password.
+- **Notice:** the banner appears only after activity is detected, so the first
+  screenshot is normally taken before anyone can see it. It covers the primary
+  monitor only, cannot appear on the lock screen, and can show up in later
+  screenshots. Anyone who sees it can still disarm, because disarming needs no
+  password. The tray tooltip says spy is armed the whole time.
 - **Encryption:** queued screenshots and alert details are encrypted for your
   Windows account (DPAPI). Another account or another PC cannot read them. Other
   programs running as you can.

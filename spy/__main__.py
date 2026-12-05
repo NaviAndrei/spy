@@ -351,7 +351,8 @@ def _watch() -> int:
     )
     poll_thread.start()
 
-    banner = Banner(store)  # after the disarm above: never shows a stale state
+    # After the disarm above: never shows a stale state.
+    banner = Banner(store, detector, cfg.alert.arm_delay_seconds)
     banner.start()
 
     from spy.tray import run_tray

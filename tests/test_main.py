@@ -41,7 +41,7 @@ def test_run_starts_disarmed_even_if_left_armed(tmp_path, monkeypatch):
     banner_calls = []
 
     class FakeBanner:
-        def __init__(self, store):
+        def __init__(self, store, detector, arm_delay_seconds):
             self.store = store
 
         def start(self):
@@ -226,7 +226,7 @@ def test_run_with_a_bad_file_starts_disarmed_and_says_why(monkeypatch, caplog):
     monkeypatch.setattr(spy.tray, "run_tray", lambda s: armed.append(s.load().armed))
     monkeypatch.setattr(
         cli, "Banner",
-        lambda store: argparse.Namespace(start=lambda: None, stop=lambda: None),
+        lambda *_: argparse.Namespace(start=lambda: None, stop=lambda: None),
     )
 
     assert cli.cmd_run(argparse.Namespace()) == 0

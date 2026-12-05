@@ -244,7 +244,7 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-26, FR-27 | US-19 | Planned: API contract and negative tests, ZAP | R-14 |
 | FR-28 | US-20 | Planned | R-02 |
 | FR-29 | US-09 | `test_nothing_readable_on_disk_and_it_survives_a_restart`, `test_damaged_data_is_refused`, `test_undecryptable_details_are_set_aside_not_sent`, `test_encryption_failure_writes_nothing_but_keeps_the_alert`, `test_plaintext_entry_from_an_earlier_version_is_encrypted`; planned: database evidence | R-03 |
-| NFR-15 (notice) | US-09, US-17 | `test_notice_follows_the_armed_state`, `test_notice_says_what_is_recorded_and_sent`; on screen: manual | R-02 |
+| NFR-15 (notice) | US-09, US-17 | `test_notice_appears_on_activity_and_stays_until_disarm`, `test_notice_says_what_is_recorded_and_sent`; on screen: manual | R-02 |
 
 ## 7. Exit gate
 

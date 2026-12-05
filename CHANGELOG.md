@@ -10,6 +10,12 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
 
 ## [Unreleased]
 
+### Changed
+
+- The monitoring banner is larger and no longer shows as soon as spy is armed.
+  It appears at the first activity after the arming delay and stays until
+  disarm (ADR-014 amended).
+
 ### Added
 
 - `spy/store.py`, the v2 SQLite database: schema version 1, ordered forward

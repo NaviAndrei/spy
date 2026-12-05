@@ -125,7 +125,7 @@ sequenceDiagram
 | `spy/store.py` | All SQL, migrations, retention | `chain` | Replaces `state.py`, `outbox.py` |
 | `spy/protect.py` | Encrypt and decrypt (interface plus DPAPI) | none | Exists; protects the v1 queue |
 | `spy/vault.py` | The app password, encrypted on disk | `config`, `protect` | Exists |
-| `spy/banner.py` | Monitoring notice while armed | `state` | Exists |
+| `spy/banner.py` | Monitoring notice after activity while armed | `state`, `detector` | Exists |
 | `spy/delivery.py` | Queue, backoff, email cap | `store`, `notifier` | From `outbox.py` backoff |
 | `spy/notifier.py` | Build and send mail | `config` | Exists |
 | `spy/health.py` | Heartbeat | `config` | Exists |
@@ -531,7 +531,7 @@ Category names are from general knowledge; the LINDDUN site was unreachable **[U
 | Non-repudiation | A person cannot deny presence | Use only to protect the device; do not share |
 | Detecting | Metadata reveals the owner's routine | Armed-only recording |
 | Data disclosure | Screen content includes private messages or credentials | Encrypt, TLS, short retention, own devices only |
-| Unawareness | The person does not know they are recorded | Visible notice on the device: a banner while armed (ADR-014) |
+| Unawareness | The person does not know they are recorded | Visible notice on the device: a banner from the first detected activity until disarm, and a tray tooltip while armed (ADR-014, amended 2026-12-05) |
 | Non-compliance | GDPR duties apply if the household exemption does not | Records in [SRS section 5](requirements-srs.md#5-compliance-control-mapping); erase on request |
 
 ## 5. Architecture decision records
@@ -553,7 +553,7 @@ All are **Accepted** by the sign-off in section 6. Date 2026-11-29.
 | 011 Retention | Minimise personal data | 7 days evidence, 30 days records | Old matters need `export` first (OD-2) |
 | 012 Delivery gates | No server-side enforcement at $0 | Direct to main with CI; pre-push gates planned, none installed (2026-12-01) | Gates can be skipped; accepted in OD-1 |
 | 013 Distribution | Unsigned binaries are often flagged [U] | Run from source; no packaged build | Python required on each laptop |
-| 014 Monitoring notice | The design asked for a visible notice without saying what it is. Chosen by the owner on 2026-11-30, after the section 6 sign-off | An always-on-top banner on the primary monitor while armed, and a tray tooltip | An intruder sees it and may disarm (OD-4); it appears in screenshots; it covers a strip at the top of the screen; not shown on other monitors or the lock screen |
+| 014 Monitoring notice | The design asked for a visible notice without saying what it is. Chosen by the owner on 2026-11-30, after the section 6 sign-off | An always-on-top banner on the primary monitor while armed, and a tray tooltip | An intruder sees it and may disarm (OD-4); it appears in screenshots; it covers a strip at the top of the screen; not shown on other monitors or the lock screen. **Amended 2026-12-05 by the owner:** the banner is larger and appears at the first activity after the arming delay, then stays until disarm, so the first capture happens before the notice is visible |
 | 015 Single instance | Two watchers disarm each other and lose queued alerts. Added on 2026-11-30 at the owner's request, after the section 6 sign-off; the mechanism was the implementer's choice | `spy run` holds an operating system lock on one byte of `spy.lock` in the data folder for as long as it runs | Freed by the system when the process ends; per data folder, not per logon session; an older watcher does not take it; no protection against deliberate interference |
 | 016 Preview engine flag | v2 needs several sprints before it can replace v1, and `main` must stay releasable. Accepted 2026-12-02, after the section 6 sign-off | `spy run --engine v2` starts the v2 engine; without the flag v1 runs unchanged. Until the cutover in sprint S7, `state.json` remains the authority for the armed state | v1 fixes can still ship as `v1.1.x`; two engines exist for a time; the v2 database is not the armed-state authority yet, so v2 must read `state.json` |
 
@@ -618,7 +618,7 @@ Three stay unticked. Personal-data flows was ticked on 2026-11-30.
 | Plaintext entries from earlier versions | Encrypted the first time the queue is read | Matches (tested with planted files) |
 | Retention | Screenshots deleted after 7 days; queued and `.bad` entries after 30; leftover screenshot and partial files after 7. Checked at start and every 60 s | Matches while spy runs; nothing expires while it is stopped |
 | Erase | `erase --all` removes the queue folder and old temp screenshots. The zero overwrite is best effort: an SSD or backup can keep old copies | Matches for local data; no per-incident erase (v2.0) |
-| Notice | Banner on the primary monitor while armed; tray tooltip | Matches (ADR-014). Seen on screen on 2026-11-30 [V] |
+| Notice | Banner on the primary monitor from the first activity until disarm; tray tooltip while armed | Matches (ADR-014 as amended 2026-12-05). The earlier banner was seen on screen on 2026-11-30 [V]; the amended one is covered by tests only |
 | IP lookup | HTTPS request to ipinfo.io, made by the sender thread after the screenshot is stored (since FR-13, 2026-11-30) | Matches section 2.4 |
 | Email | Verified TLS; host name in the subject; time, host name, IP and location in the body; one PNG | Matches; mailbox copies stay until deleted by hand |
 | Logs | No IP, location or address appeared in the traced run. The start line holds the config path, which contains the Windows user name. Rotated by size; lines older than 30 days are dropped at start and every 60 s | Matches the 30-day limit while spy runs. A mail server error that quotes the IP would be logged [I] |
@@ -635,6 +635,6 @@ Three stay unticked. Personal-data flows was ticked on 2026-11-30.
 - Mailbox copies are deleted by hand ([SRS section 5](requirements-srs.md#5-compliance-control-mapping); the procedure is in the README). `erase --all` leaves them and the logs, and there is no per-incident erase.
 - The zero overwrite on erase is best effort: an SSD or a backup can keep old copies.
 - Alert times and attempt counts in the queue stay readable.
-- The banner covers the primary monitor only, not the lock screen, appears in screenshots, and anyone who sees it can disarm.
+- The banner covers the primary monitor only, not the lock screen, appears only after activity (so normally not in the first screenshot), and anyone who sees it can disarm.
 - A mail server error that quotes the IP would be logged [I].
 - A watcher started before these changes keeps writing plaintext until it is stopped, and does not take the single-instance lock (ADR-015), so a new one can start beside it. On 2026-11-30, before the lock, two watchers set four captured alerts aside as `.bad` and none was sent [V].

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from spy import banner, tray
+from spy.detector import FakeDetector
 from spy.state import StateStore
 
 
@@ -46,22 +47,68 @@ class FakeRoot:
         return lambda *args, **kwargs: None
 
 
-def test_notice_follows_the_armed_state(tmp_path, monkeypatch):
-    store = StateStore(tmp_path / "state.json")
-    notice = banner.Banner(store)
-    root = FakeRoot([store.arm, lambda: None, store.disarm, notice._stop.set])
-    labels = []
-
+def fake_tk(monkeypatch, root, labels):
     def label(_root, **options):
         labels.append(options["text"])
         return SimpleNamespace(pack=lambda: None)
 
     monkeypatch.setitem(sys.modules, "tkinter", SimpleNamespace(Tk=lambda: root, Label=label))
+
+
+def make_banner(tmp_path, detector=None):
+    store = StateStore(tmp_path / "state.json")
+    return banner.Banner(store, detector or FakeDetector(), 10.0)
+
+
+def test_notice_appears_on_activity_and_stays_until_disarm(tmp_path, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(banner.time, "time", lambda: now[0])
+    detector = FakeDetector()
+    notice = make_banner(tmp_path, detector)
+    root = FakeRoot([
+        notice.store.arm,  # armed, no input yet
+        lambda: detector.bump(1005.0),  # input during the arming delay
+        lambda: detector.bump(1011.0),  # input after it
+        lambda: now.__setitem__(0, 1100.0),  # nothing new
+        notice.store.disarm,
+        lambda: (now.__setitem__(0, 2000.0), notice.store.arm()),  # old input
+        lambda: detector.bump(2020.0),
+        notice._stop.set,
+    ])
+    labels = []
+    fake_tk(monkeypatch, root, labels)
+
     notice._run()
 
-    # Hidden while disarmed, shown while armed, hidden again after disarm.
-    assert root.history == [False, True, True, False]
+    # history[i] is the visibility before step i runs.
+    assert root.history == [False, False, False, True, True, False, False, True]
     assert labels == [banner.NOTICE]
+
+
+def test_detector_failure_is_logged_and_the_notice_recovers(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(banner.time, "time", lambda: 1000.0)
+    detector = FakeDetector(2000.0)
+    notice = make_banner(tmp_path, detector)
+    working = detector.last_activity_ts
+
+    def broken():
+        raise OSError("no input info")
+
+    def arm_broken():
+        detector.last_activity_ts = broken
+        notice.store.arm()
+
+    root = FakeRoot([
+        arm_broken,
+        lambda: setattr(detector, "last_activity_ts", working),
+        notice._stop.set,
+    ])
+    fake_tk(monkeypatch, root, [])
+
+    notice._run()
+
+    assert root.history == [False, False, True]
+    assert "Could not update the monitoring notice" in caplog.text
 
 
 def test_notice_says_what_is_recorded_and_sent():
@@ -82,15 +129,15 @@ def test_missing_display_is_logged_and_does_not_raise(tmp_path, monkeypatch, cap
 
     monkeypatch.setitem(sys.modules, "tkinter", SimpleNamespace(Tk=no_display))
 
-    banner.Banner(StateStore(tmp_path / "state.json"))._run()
+    make_banner(tmp_path)._run()
 
     assert "notice cannot be shown" in caplog.text
 
 
 @pytest.mark.parametrize("started", [False, True])
 def test_stop_is_safe(tmp_path, monkeypatch, started):
-    notice = banner.Banner(StateStore(tmp_path / "state.json"))
-    monkeypatch.setattr(notice, "_show_while_armed", lambda: notice._stop.wait(5))
+    notice = make_banner(tmp_path)
+    monkeypatch.setattr(notice, "_show_after_activity", lambda: notice._stop.wait(5))
     if started:
         notice.start()
     notice.stop()
