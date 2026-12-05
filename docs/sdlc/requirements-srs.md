@@ -31,7 +31,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-13 | Take the screenshot before any network call, and send mail off the detection loop | M | v1.1 | Implemented | US-08 |
 | FR-14 | Store the email credential encrypted for the current user, never in `config.toml` | M | v1.1 | Partly: `set-password` stores it with DPAPI; a plain-text line in `config.toml` still works, with a warning, until v2.0. **Sponsor waiver for v1.1.0, 2026-12-01:** the fallback stays in v1.1.0 | US-09 |
 | FR-15 | `status` reports whether autostart is installed | M | v1.1 | Implemented and verified on the device 2026-12-01 (M1, M9) | US-05 |
-| FR-16 | Store events and incidents in a local database; record sensor events only while armed | M | v2.0 | Planned | US-10 |
+| FR-16 | Store events and incidents in a local database; record sensor events only while armed | M | v2.0 | Partly: v2 database and records exist, not used by the agent yet | US-10 |
 | FR-17 | Detect session lock, unlock, logon and logoff | M | v2.0 | Planned | US-11 |
 | FR-18 | Detect device arrival and removal | M | v2.0 | Planned | US-11 |
 | FR-19 | Detect process starts by polling (short-lived processes may be missed) | C | v2.0 | Planned | US-12 |
@@ -44,7 +44,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-26 | Offer an on-demand local review screen listing and showing incidents | S | v2.1 | Planned | US-19 |
 | FR-27 | Record a triage verdict (real, false alarm, owner) with a note | S | v2.1 | Planned | US-19 |
 | FR-28 | Erase an incident's evidence from the review screen | S | v2.1 | Planned | US-20 |
-| FR-29 | Encrypt stored screenshots and incident details for the current user | M | v2.0 | Partly: v1 queue encrypted | US-09 |
+| FR-29 | Encrypt stored screenshots and incident details for the current user | M | v2.0 | Partly: v1 queue encrypted; v2 database records encrypted, not used by the agent yet | US-09 |
 
 v2.0 also stops reading the app password from `config.toml` (the v1.1 fallback of FR-14 is removed). It changes v1 behaviour in three further places: a sent screenshot is kept locally until retention expires (v1 deletes it), a cancelled alert leaves a record without the screenshot (v1 leaves nothing), and unsent evidence expires (v1 has done this since 2026-11-30: screenshot after 7 days, entry after 30).
 
@@ -232,7 +232,7 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-13 | US-08 | `test_screenshot_is_stored_before_any_network_call`, `test_new_screenshot_is_stored_while_the_network_hangs`, `test_alert_is_not_sent_before_its_lookup_ends`, `test_sender_leaves_an_alert_that_can_still_be_cancelled`, `test_cancel_during_the_lookup_leaves_nothing`, `test_restart_before_the_lookup_sends_without_it`, `test_lookup_that_never_answers_is_given_up`, `test_stop_does_not_wait_for_a_stalled_send`; timing on the device: not measured | R-01 |
 | FR-14 | US-09 | `test_stored_password_reads_back_and_is_not_readable_on_disk`, `test_set_password_stores_what_was_typed`, `test_set_password_never_reads_without_a_console`, `test_from_config_moves_the_password_and_keeps_the_rest`, `test_unreadable_store_does_not_fall_back_to_plain_text`, `test_start_log_names_interpreter_and_source_but_no_value`, `test_pythonw_can_read_the_stored_password`; on the device: the owner reported a successful send after a restart on 2026-11-30, not checked against the log, so reading it at logon is not verified; another account: simulated with damaged data | R-04 |
 | FR-15 | US-05 | `test_status_says_autostart_is_not_installed`, `test_status_says_autostart_is_installed`, `test_a_folder_with_the_shortcut_name_does_not_count`, `test_status_says_unknown_off_windows`, `test_installer_writes_the_shortcut_that_status_looks_for` | R-05 |
-| FR-16 | US-10 | Planned: store and migration | R-03 |
+| FR-16 | US-10 | `test_fresh_open_creates_every_table_and_records_the_version`, `test_nothing_is_readable_on_disk_and_it_reads_back_exactly`, `test_only_the_lifecycle_transitions_are_accepted`, `test_a_hundred_unsent_incidents_are_still_due_after_reopening` (also NFR-09, restart only); planned: armed-only recording and v1 migration | R-03 |
 | FR-17, FR-18 | US-11 | Planned: fake notices; manual on device | R-10 |
 | FR-19 | US-12 | Planned | R-07 |
 | FR-20 | US-13 | Planned: table-driven rule tests | R-07 |
@@ -243,7 +243,7 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-25 | US-18 | Planned | R-02 |
 | FR-26, FR-27 | US-19 | Planned: API contract and negative tests, ZAP | R-14 |
 | FR-28 | US-20 | Planned | R-02 |
-| FR-29 | US-09 | `test_nothing_readable_on_disk_and_it_survives_a_restart`, `test_damaged_data_is_refused`, `test_undecryptable_details_are_set_aside_not_sent`, `test_encryption_failure_writes_nothing_but_keeps_the_alert`, `test_plaintext_entry_from_an_earlier_version_is_encrypted`; planned: database evidence | R-03 |
+| FR-29 | US-09 | `test_nothing_readable_on_disk_and_it_survives_a_restart`, `test_damaged_data_is_refused`, `test_undecryptable_details_are_set_aside_not_sent`, `test_encryption_failure_writes_nothing_but_keeps_the_alert`, `test_plaintext_entry_from_an_earlier_version_is_encrypted`; database: `test_nothing_is_readable_on_disk_and_it_reads_back_exactly`, `test_real_dpapi_is_the_default_and_round_trips` (Windows), `test_encryption_failure_keeps_the_records_and_writes_no_plaintext`, `test_undecryptable_rows_are_skipped_and_reported`, `test_unreadable_evidence_does_not_stop_the_others` | R-03 |
 | NFR-15 (notice) | US-09, US-17 | `test_notice_appears_on_activity_and_stays_until_disarm`, `test_notice_says_what_is_recorded_and_sent`; on screen: manual | R-02 |
 
 ## 7. Exit gate

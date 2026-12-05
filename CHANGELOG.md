@@ -26,6 +26,11 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
   sequence number, tolerates records expired by retention and, given an
   expected newest hash, detects removed newest records. Nothing uses it yet
   (FR-21).
+- `spy/store.py` stores events, incidents, event links, screenshots and
+  deliveries. Event attributes, incident details and screenshot files are
+  encrypted for the current user, digests of the plaintext are kept for the
+  chain, illegal incident status changes are refused and unreadable rows are
+  skipped and reported. Nothing uses it yet (FR-16, FR-29, NFR-09).
 - CI measures line coverage and fails when `spy/store.py`, `spy/chain.py` or
   `spy/rules.py` is under 80%, once each file exists (NFR-16).
 
