@@ -18,6 +18,11 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
 
 ### Added
 
+- `spy/events.py` and `spy/sensors/`: the event and sensor contract, a queue of
+  at most 10,000 events that never blocks a sensor and reports how many it
+  dropped, events from sensors kept only while armed, and an input sensor that
+  turns the existing detector into `input.activity` events. Nothing uses them
+  yet (FR-16, FR-04, NFR-04, NFR-15).
 - `spy/store.py`, the v2 SQLite database: schema version 1, ordered forward
   migrations, refusal of a newer schema, a corrupt file moved aside, and the
   armed state written together with its audit row. Nothing uses it yet (FR-16).
