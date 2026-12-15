@@ -119,7 +119,7 @@ sequenceDiagram
 | `spy/sensors/` | Produce events; no decisions | `events`, `detector` | `input.py` exists; `detector*.py` moves here |
 | `spy/events.py` | Event types, sensor contract, bounded queue and sensor start-up | none | Exists; not used by the agent yet |
 | `spy/engine.py` | Rules, correlation, suppression, incident creation | `store`, `rules`, `capture` | Replaces `service.py` `Watcher` |
-| `spy/rules.py` | Load and validate rules | none | New |
+| `spy/rules.py` | Load and validate rules | none | Exists; not used by the agent yet. Matching is issue 19 |
 | `spy/capture.py` | Screenshot, host and location details | `config` | Exists |
 | `spy/chain.py` | Hash and verify (pure functions) | none | New |
 | `spy/store.py` | All SQL, migrations, retention | `chain` | Replaces `state.py`, `outbox.py` |

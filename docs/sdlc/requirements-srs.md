@@ -35,7 +35,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-17 | Detect session lock, unlock, logon and logoff | M | v2.0 | Planned | US-11 |
 | FR-18 | Detect device arrival and removal | M | v2.0 | Planned | US-11 |
 | FR-19 | Detect process starts by polling (short-lived processes may be missed) | C | v2.0 | Planned | US-12 |
-| FR-20 | Evaluate a local rules file with severity, correlation window, suppression window and allowlist | M | v2.0 | Planned | US-13 |
+| FR-20 | Evaluate a local rules file with severity, correlation window, suppression window and allowlist | M | v2.0 | Rules file is read and checked (`spy/rules.py`); matching, suppression and allowlist are not applied yet | US-13 |
 | FR-21 | Hash-chain incidents, put sequence number and hash in each alert, provide `verify` | M | v2.0 | Planned | US-14 |
 | FR-22 | Report a cancelled alert, a disarm after an incident, an unclean stop and a state change made outside spy | S | v2.0 | Planned | US-15 |
 | FR-23 | Send at most 100 alert emails in any 24 hours, then one summary | M | v2.0 | Planned | US-16 |
@@ -235,7 +235,7 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-16 | US-10 | `test_fresh_open_creates_every_table_and_records_the_version`, `test_nothing_is_readable_on_disk_and_it_reads_back_exactly`, `test_only_the_lifecycle_transitions_are_accepted`, `test_a_hundred_unsent_incidents_are_still_due_after_reopening` (also NFR-09, restart only); armed-only recording: `test_disarmed_events_from_sensors_that_watch_the_user_are_not_kept`, `test_a_self_event_is_stored_while_disarmed`; input sensor: `test_each_new_input_time_gives_one_event`; NFR-04: `test_a_thousand_events_in_ten_seconds_are_all_delivered`, `test_full_queue_does_not_block_and_reports_the_count_once_there_is_room`; planned: v1 migration | R-03 |
 | FR-17, FR-18 | US-11 | Planned: fake notices; manual on device | R-10 |
 | FR-19 | US-12 | Planned | R-07 |
-| FR-20 | US-13 | Planned: table-driven rule tests | R-07 |
+| FR-20 | US-13 | `test_a_valid_file_gives_typed_rules_and_the_file_hash`, `test_an_invalid_file_after_a_valid_one_keeps_the_previous_rules`, `test_no_valid_file_at_first_start_uses_the_builtin_rules`, `test_bad_rules_are_rejected_with_a_message_that_names_the_problem` (matching and suppression: planned, issue 19) | R-07 |
 | FR-21 | US-14 | Planned: tamper cases | R-03 |
 | FR-22 | US-15 | Planned: cancel, kill, external change | R-01 |
 | FR-23 | US-16 | Planned: clock-injected | R-07, R-09 |
