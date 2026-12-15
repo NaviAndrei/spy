@@ -32,7 +32,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-14 | Store the email credential encrypted for the current user, never in `config.toml` | M | v1.1 | Partly: `set-password` stores it with DPAPI; a plain-text line in `config.toml` still works, with a warning, until v2.0. **Sponsor waiver for v1.1.0, 2026-12-01:** the fallback stays in v1.1.0 | US-09 |
 | FR-15 | `status` reports whether autostart is installed | M | v1.1 | Implemented and verified on the device 2026-12-01 (M1, M9) | US-05 |
 | FR-16 | Store events and incidents in a local database; record sensor events only while armed | M | v2.0 | Partly: v2 database, records, event queue and input sensor exist, not used by the agent yet | US-10 |
-| FR-17 | Detect session lock, unlock, logon and logoff | M | v2.0 | Planned | US-11 |
+| FR-17 | Detect session lock, unlock and logoff. Record the start of the agent in a new session (session id and time) as the logon | M | v2.0 | Planned | US-11 |
 | FR-18 | Detect device arrival and removal | M | v2.0 | Planned | US-11 |
 | FR-19 | Detect process starts by polling (short-lived processes may be missed) | C | v2.0 | Planned | US-12 |
 | FR-20 | Evaluate a local rules file with severity, correlation window, suppression window and allowlist | M | v2.0 | Rules file is read and checked (`spy/rules.py`); matching, suppression and allowlist are not applied yet | US-13 |
@@ -45,6 +45,8 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-27 | Record a triage verdict (real, false alarm, owner) with a note | S | v2.1 | Planned | US-19 |
 | FR-28 | Erase an incident's evidence from the review screen | S | v2.1 | Planned | US-20 |
 | FR-29 | Encrypt stored screenshots and incident details for the current user | M | v2.0 | Partly: v1 queue encrypted; v2 database records encrypted, not used by the agent yet | US-09 |
+
+**Changed after the sign-off, 2026-12-16, at the owner's request:** FR-17 no longer asks for a logon notice. In the [spike for issue 13](feasibility.md#22-decision-for-issues-8-and-9-and-change-to-fr-17), a program started from the Startup folder began minutes after the logon, so there was no notice left for it to receive.
 
 v2.0 also stops reading the app password from `config.toml` (the v1.1 fallback of FR-14 is removed). It changes v1 behaviour in three further places: a sent screenshot is kept locally until retention expires (v1 deletes it), a cancelled alert leaves a record without the screenshot (v1 leaves nothing), and unsent evidence expires (v1 has done this since 2026-11-30: screenshot after 7 days, entry after 30).
 

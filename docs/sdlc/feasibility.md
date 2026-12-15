@@ -38,7 +38,7 @@ Scripts are in [`spikes/`](../../spikes). Python 3.12.10, Windows 11, `.venv` bu
 | S3 | `pythonw.exe`: a dummy value protected on 2026-11-29. Windows restarted on 2026-11-30 at 13:38; after logon `check`, run by hand at 14:01, reported "round trip OK, rebooted since protect: True" | **Pass**. Not run from a startup entry |
 | S4 | 50 of 50 captures, two 1920x1080 monitors: min 182, median 188, p95 198, max 222 ms; CPU 157 ms per capture; PNG 547 KB | **Pass** (under 800 ms). One screen content, unchanged during the run; busier screens may be slower [I] |
 
-### 2.2 Decision for issues 8 and 9, and proposed change to FR-17
+### 2.2 Decision for issues 8 and 9, and change to FR-17
 
 Run the script again with `.venv\Scripts\python.exe spikes\s1_s2_notices.py --seconds 600`. It writes to `spike-s1-s2.log` in `%APPDATA%\spy`, records only the first 32 bits of each device interface class and never a serial number.
 
@@ -46,7 +46,7 @@ Run the script again with `.venv\Scripts\python.exe spikes\s1_s2_notices.py --se
 
 **Mechanism for #9 (FR-18).** `WM_DEVICECHANGE` with `DBT_DEVICEARRIVAL` in the same hidden window, without elevation. Registering for all interface classes gave notices that are not USB insertions at every unlock, so register for the USB device interface class only (the notice `a5dcbf10` in the log is the first 32 bits of the USB device class [I]), or ignore arrivals within 3 s of an unlock. The Kernel-PnP log fallback (A-04) is not needed.
 
-**Proposed change to FR-17 (not applied to the SRS).** Today FR-17 says "Detect session lock, unlock, logon and logoff". Observed: lock, unlock and logoff can be detected; logon cannot be received as a notice, because spy starts minutes after the logon and an agent started later sees only the session that already exists. Proposed text: "Detect session lock, unlock and logoff. Record the start of the agent in a new session (session id and time) as the logon." The wait before a Startup folder program runs (3 and 6 minutes in this test) leaves a time right after logon where nothing is watched. A scheduled task that runs at logon with no delay may remove it; this was not tested [U] and should be a part of #8 or its own issue.
+**Change to FR-17 (applied to the SRS on 2026-12-16).** FR-17 said "Detect session lock, unlock, logon and logoff". Observed: lock, unlock and logoff can be detected; logon cannot be received as a notice, because spy starts minutes after the logon and an agent started later sees only the session that already exists. It now reads: "Detect session lock, unlock and logoff. Record the start of the agent in a new session (session id and time) as the logon." The wait before a Startup folder program runs (3 and 6 minutes in this test) leaves a time right after logon where nothing is watched. A scheduled task that runs at logon with no delay may remove it; this was not tested [U] and should be a part of #8 or its own issue.
 
 ## 3. Alternatives considered
 
