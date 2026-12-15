@@ -18,6 +18,13 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
 
 ### Added
 
+- `spy/rules.py`: reads and checks a TOML rules file (id, severity, `match` or
+  `sequence`, `within_seconds`, `suppress_seconds`, `allow`). It rejects
+  duplicate ids, unknown keys, wrong types, negative windows, an empty file and
+  a file over 64 KiB. A bad file keeps the previous rules, or the built-in input
+  and unlock rules at first start, and the error names the line or rule. The
+  file hash is returned for the caller to record. Nothing uses it yet; matching
+  is a later issue (FR-20, NFR-16).
 - `spy/events.py` and `spy/sensors/`: the event and sensor contract, a queue of
   at most 10,000 events that never blocks a sensor and reports how many it
   dropped, events from sensors kept only while armed, and an input sensor that
