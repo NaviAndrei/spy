@@ -116,8 +116,8 @@ sequenceDiagram
 | `spy/__main__.py` | CLI, startup, single instance | all | Exists; extend |
 | `spy/instance.py` | One watcher per data folder | `config` | Exists |
 | `spy/autostart.py` | Path of the logon shortcut, for `status` | none | Exists |
-| `spy/sensors/` | Produce events; no decisions | `events` | `detector*.py` moves here |
-| `spy/events.py` | Event types | none | New |
+| `spy/sensors/` | Produce events; no decisions | `events`, `detector` | `input.py` exists; `detector*.py` moves here |
+| `spy/events.py` | Event types, sensor contract, bounded queue and sensor start-up | none | Exists; not used by the agent yet |
 | `spy/engine.py` | Rules, correlation, suppression, incident creation | `store`, `rules`, `capture` | Replaces `service.py` `Watcher` |
 | `spy/rules.py` | Load and validate rules | none | New |
 | `spy/capture.py` | Screenshot, host and location details | `config` | Exists |
