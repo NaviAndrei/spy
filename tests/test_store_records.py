@@ -444,3 +444,87 @@ def test_a_file_that_cannot_be_cleaned_up_is_logged(store, monkeypatch, caplog):
     with pytest.raises(StoreError):
         store.add_evidence(new_incident(store).seq, IMAGE)
     assert "Could not delete" in caplog.text
+
+
+# Sealing, release and cancel (issue 17)
+
+
+def chain_head(store):
+    meta = dict(sql(store, "SELECT key, value FROM meta"))
+    return int(meta["chain_head_seq"]), meta["chain_head_hash"]
+
+
+def test_sealing_chains_the_incident_and_moves_the_head(store):
+    seq = new_incident(store).seq
+
+    assert store.seal_incident(seq) is True
+
+    incident = store.get_incident(seq)
+    assert (incident.status, incident.prev_hash) == ("held", "")
+    assert chain_head(store) == (seq, incident.hash)
+    assert store.seal_incident(seq) is False
+    assert store.get_incident(seq) == incident
+
+
+def test_sealing_a_later_incident_seals_the_earlier_one_first(store):
+    first, second = new_incident(store).seq, new_incident(store).seq
+
+    store.seal_incident(second)
+
+    one, two = store.get_incident(first), store.get_incident(second)
+    assert (one.status, two.status) == ("held", "held")
+    assert two.prev_hash == one.hash
+    assert chain_head(store) == (second, two.hash)
+
+
+def test_sealing_with_new_details_replaces_them_and_their_digest(store):
+    incident = new_incident(store)
+
+    store.seal_incident(incident.seq, {"location": MARKER})
+
+    sealed = store.get_incident(incident.seq)
+    assert sealed.details == {"location": MARKER}
+    assert sealed.details_sha256 != incident.details_sha256
+
+
+def test_details_that_cannot_be_encrypted_leave_the_old_ones(store, protector):
+    incident = new_incident(store)
+    protector.fail_protect = True
+
+    assert store.seal_incident(incident.seq, {"location": MARKER}) is True
+
+    sealed = store.get_incident(incident.seq)
+    assert sealed.details == DETAILS
+    assert sealed.details_sha256 == incident.details_sha256
+
+
+def test_release_and_cancel_keep_to_the_lifecycle(store):
+    seq = new_incident(store).seq
+    with pytest.raises(TransitionError):
+        store.queue_incident(seq)  # not sealed yet
+    store.seal_incident(seq)
+    store.queue_incident(seq)
+
+    with pytest.raises(TransitionError):
+        store.cancel_incident(seq)
+    with pytest.raises(TransitionError):
+        store.queue_incident(seq)
+
+    assert [d.incident_seq for d in store.unsent_deliveries()] == [seq]
+    assert store.pending_incidents() == ()
+
+
+def test_only_cancelled_screenshots_are_dropped(store):
+    kept, dropped = new_incident(store).seq, new_incident(store).seq
+    store.add_evidence(kept, IMAGE)
+    store.add_evidence(dropped, IMAGE)
+    store.cancel_incident(dropped)
+
+    store.drop_cancelled_screenshots()
+    store.drop_cancelled_screenshots()  # nothing left to do
+
+    (gone,) = store.list_evidence(dropped)
+    (there,) = store.list_evidence(kept)
+    assert gone.deleted_ts and gone.sha256
+    assert there.deleted_ts is None
+    assert [p.name for p in store.evidence_dir.glob("*.shot")] == [there.path]

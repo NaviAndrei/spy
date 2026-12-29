@@ -12,8 +12,12 @@ bytes for a screenshot. If encryption fails the record is kept without that
 content: plaintext is never written. No log line or exception message holds
 decrypted content (NFR-11).
 
-Sealing, sending and retention are not here. Nothing calls this module from the
-running agent yet.
+Sealing puts an incident into the hash chain (spy.chain) and moves the chain
+head in the same transaction. Incidents are sealed in the order of their
+numbers: sealing one first seals any earlier one still waiting.
+
+Sending and retention are not here. Only the v2 preview engine (spy.engine)
+calls this module.
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ from pathlib import Path
 from typing import Any, Protocol, Self
 
 from spy import protect
+from spy.chain import ChainRecord, compute_hash
 
 log = logging.getLogger("spy.store")
 
@@ -289,6 +294,12 @@ def _schema_version(conn: sqlite3.Connection) -> int:
         raise StoreError("The database has no readable schema version") from None
 
 
+def default_database_path() -> Path:
+    from spy.config import app_data_dir
+
+    return app_data_dir() / "spy.db"
+
+
 class Store:
     """The database at `db_path`. The folder must already exist.
 
@@ -482,6 +493,120 @@ class Store:
                     f"Incident {seq} cannot go from {current} to {allowed}"
                 )
             conn.execute("UPDATE incident SET status = ? WHERE seq = ?", (status, seq))
+
+    def pending_incidents(self) -> tuple[tuple[int, str, int], ...]:
+        """(seq, status, created_ts) of those not yet released or cancelled,
+        oldest first. Nothing is decrypted, so none can be missed."""
+        return tuple(
+            self._rows(
+                "SELECT seq, status, created_ts FROM incident "
+                "WHERE status IN ('capturing', 'held') ORDER BY seq"
+            )
+        )
+
+    def seal_incident(self, seq: int, details: Mapping[str, Any] | None = None) -> bool:
+        """Chain a `capturing` incident and move it to `held`, replacing its
+        details if `details` are given. False if it is no longer capturing. If
+        the new details cannot be encrypted the old ones stay."""
+        plain = blob = None
+        if details is not None:
+            plain = _plain_json("incident details", details)
+            blob = self._seal(plain, "incident details")
+        with self._transaction() as conn:
+            if self._status(conn, seq) != "capturing":
+                return False
+            if blob is not None:
+                conn.execute(
+                    "UPDATE incident SET details_json = ?, details_sha256 = ? "
+                    "WHERE seq = ?",
+                    (blob, _sha256(plain), seq),
+                )
+            self._chain_through(conn, seq)
+            conn.execute("UPDATE incident SET status = 'held' WHERE seq = ?", (seq,))
+        return True
+
+    def cancel_incident(self, seq: int) -> None:
+        """Cancel a `capturing` or `held` incident. One not yet sealed is sealed
+        with what exists first, so no number is missing from the chain."""
+        with self._transaction() as conn:
+            current = self._status(conn, seq)
+            if "cancelled" not in INCIDENT_TRANSITIONS.get(current, ()):
+                raise TransitionError(
+                    f"Incident {seq} is {current}, too late to cancel"
+                )
+            self._chain_through(conn, seq)
+            conn.execute(
+                "UPDATE incident SET status = 'cancelled' WHERE seq = ?", (seq,)
+            )
+
+    def queue_incident(self, seq: int) -> None:
+        """Release a `held` incident: `queued`, with its delivery, or neither."""
+        with self._transaction() as conn:
+            current = self._status(conn, seq)
+            if current != "held":
+                raise TransitionError(f"Incident {seq} is {current}, not held")
+            conn.execute("UPDATE incident SET status = 'queued' WHERE seq = ?", (seq,))
+            conn.execute(
+                "INSERT INTO delivery (incident_seq, state) VALUES (?, 'queued')",
+                (seq,),
+            )
+
+    def drop_cancelled_screenshots(self) -> None:
+        """Delete the screenshot files of cancelled incidents. The digests stay,
+        so the chain still verifies. A file that cannot be deleted is logged and
+        tried again at the next call."""
+        rows = self._rows(
+            "SELECT evidence.id, path FROM evidence "
+            "JOIN incident ON seq = incident_seq "
+            "WHERE status = 'cancelled' AND deleted_ts IS NULL"
+        )
+        for evidence_id, name in rows:
+            try:
+                (self.evidence_dir / Path(name).name).unlink(missing_ok=True)
+            except OSError as e:
+                log.error(
+                    "Could not delete cancelled evidence %d: %s",
+                    evidence_id,
+                    type(e).__name__,
+                )
+                continue
+            with self._transaction() as conn:
+                conn.execute(
+                    "UPDATE evidence SET deleted_ts = ? WHERE id = ?",
+                    (time.time(), evidence_id),
+                )
+
+    def _chain_through(self, conn: sqlite3.Connection, seq: int) -> None:
+        """Seal `seq` and every earlier incident not yet sealed, oldest first."""
+        unsealed = conn.execute(
+            "SELECT seq, created_ts, rule_id, severity, details_sha256, "
+            "events_sha256, evidence_sha256, status FROM incident "
+            "WHERE seq <= ? AND hash IS NULL ORDER BY seq",
+            (seq,),
+        ).fetchall()
+        head = conn.execute(
+            "SELECT value FROM meta WHERE key = 'chain_head_hash'"
+        ).fetchone()
+        if head is None:
+            raise StoreError("The chain head is missing from the database")
+        previous = head[0]
+        for *fields, status in unsealed:
+            digest = compute_hash(ChainRecord(*fields, prev_hash=previous))
+            # An earlier one left behind is complete enough to be released.
+            if status == "capturing" and fields[0] != seq:
+                status = "held"
+            conn.execute(
+                "UPDATE incident SET prev_hash = ?, hash = ?, status = ? WHERE seq = ?",
+                (previous, digest, status, fields[0]),
+            )
+            conn.execute(
+                "UPDATE meta SET value = ? WHERE key = 'chain_head_seq'",
+                (str(fields[0]),),
+            )
+            conn.execute(
+                "UPDATE meta SET value = ? WHERE key = 'chain_head_hash'", (digest,)
+            )
+            previous = digest
 
     # Evidence
 

@@ -41,7 +41,7 @@ class ChainRecord:
     rule_id: str
     severity: str
     details_sha256: str
-    events_sha256: str
+    events_sha256: str | None
     evidence_sha256: str | None
     prev_hash: str
     hash: str = ""
@@ -78,10 +78,12 @@ def canonical_bytes(record: ChainRecord) -> bytes:
         raise ChainFormatError("seq must be an integer")
     if not _is_int(record.created_ts):
         raise ChainFormatError("created_ts must be an integer in epoch milliseconds")
-    for name in ("rule_id", "severity", "details_sha256", "events_sha256", "prev_hash"):
+    for name in ("rule_id", "severity", "details_sha256", "prev_hash"):
         _require_text(name, getattr(record, name))
-    if record.evidence_sha256 is not None:
-        _require_text("evidence_sha256", record.evidence_sha256)
+    # A digest is null when its content could not be kept (SDD section 3.2).
+    for name in ("events_sha256", "evidence_sha256"):
+        if getattr(record, name) is not None:
+            _require_text(name, getattr(record, name))
     body = {
         "v": record.v,
         "seq": record.seq,

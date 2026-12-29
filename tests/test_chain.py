@@ -150,16 +150,22 @@ def test_non_integer_seq_is_rejected(seq):
 
 
 @pytest.mark.parametrize(
-    "field", ["rule_id", "severity", "details_sha256", "events_sha256", "prev_hash"]
+    "field", ["rule_id", "severity", "details_sha256", "prev_hash"]
 )
 def test_non_text_field_is_rejected(field):
     with pytest.raises(ChainFormatError):
         canonical_bytes(edited(make(), **{field: None}))
 
 
-def test_non_text_evidence_digest_is_rejected():
+@pytest.mark.parametrize("field", ["events_sha256", "evidence_sha256"])
+def test_non_text_digest_is_rejected(field):
     with pytest.raises(ChainFormatError):
-        canonical_bytes(edited(make(), evidence_sha256=5))
+        canonical_bytes(edited(make(), **{field: 5}))
+
+
+def test_missing_events_digest_is_hashed_as_null():
+    record = edited(make(), events_sha256=None)
+    assert b'"events_sha256":null' in canonical_bytes(record)
 
 
 def test_records_are_immutable():
