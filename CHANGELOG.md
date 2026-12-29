@@ -10,6 +10,11 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
 
 ## [Unreleased]
 
+## [2.0.0-alpha.1] - 2026-12-29
+
+A pre-release. The new engine is a preview behind `--engine v2`; without that
+option spy runs as before. Preview data does not expire yet.
+
 ### Changed
 
 - The monitoring banner is larger and no longer shows as soon as spy is armed.
@@ -121,5 +126,6 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
 - Log lines never contain the password or the public IP address, and email
   addresses are masked.
 
-[Unreleased]: https://github.com/NaviAndrei/spy/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/NaviAndrei/spy/compare/v2.0.0-alpha.1...HEAD
+[2.0.0-alpha.1]: https://github.com/NaviAndrei/spy/compare/v1.1.0...v2.0.0-alpha.1
 [1.1.0]: https://github.com/NaviAndrei/spy/releases/tag/v1.1.0
