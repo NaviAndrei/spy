@@ -60,7 +60,10 @@ jobs:
       # Fails on medium and high findings only. Low findings (mainly assert, which
       # the tests use on purpose) are not reported in CI.
       - run: python -m bandit -r spy tests -ll
-      - run: python -m pip_audit -r requirements.lock
+      # TEMPORARY: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9) is in Pillow's ImageMath,
+      # which spy does not use. No fixed release yet. Remove this flag when the
+      # lock moves to pillow 13.1.0 (due 2027-01-02).
+      - run: python -m pip_audit -r requirements.lock --ignore-vuln CVE-2026-137940
 
   linux:
     # Platform-independent tests on Linux. The Windows-only tests are skipped by
