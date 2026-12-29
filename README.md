@@ -127,6 +127,11 @@ It is off by default, and without the flag spy behaves as described above.
   after 30 s, doubling to 600 s, also after a restart. Alerts that v1 had
   already queued are still sent. Incidents queued by an earlier preview run are
   mailed at the next start.
+- Each mail carries the incident number and hash, so your mailbox holds a copy
+  of them outside the laptop. `python -m spy verify` checks the database;
+  `python -m spy verify --expect <number> <hash>`, with the values from your
+  latest mail, also shows whether newer records were removed. It detects
+  changes, it does not prevent them.
 - There is **no daily email cap** yet. A mail can arrive twice if spy stops
   just after the server accepted it.
 - Arm, disarm, the arming delay, the cooldown and the send delay work as in v1.
@@ -152,6 +157,7 @@ Remove-Item "$env:APPDATA\spy\spy.db*", "$env:APPDATA\spy\evidence" -Recurse
 | `python -m spy disarm`          | Disarm — stop alerting                             |
 | `python -m spy status`          | Show watcher health, armed state, autostart        |
 | `python -m spy erase --all`     | Delete all queued alerts and screenshots           |
+| `python -m spy verify`          | Check the v2 evidence chain (read-only)            |
 | `python -m spy test-email`      | Send a one-off test email to verify SMTP config    |
 | `python -m spy set-password`    | Store the Gmail App Password encrypted             |
 

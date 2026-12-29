@@ -36,7 +36,7 @@ Related: [Charter](project-charter.md) · [Scope](project-scope.md) · [Risks](h
 | FR-18 | Detect device arrival and removal | M | v2.0 | Planned | US-11 |
 | FR-19 | Detect process starts by polling (short-lived processes may be missed) | C | v2.0 | Planned | US-12 |
 | FR-20 | Evaluate a local rules file with severity, correlation window, suppression window and allowlist | M | v2.0 | Rules file is read and checked (`spy/rules.py`); matching, suppression and allowlist are not applied yet | US-13 |
-| FR-21 | Hash-chain incidents, put sequence number and hash in each alert, provide `verify` | M | v2.0 | Partly: the `--engine v2` preview chains each incident it seals; the hash is not put in alerts and there is no `verify` yet | US-14 |
+| FR-21 | Hash-chain incidents, put sequence number and hash in each alert, provide `verify` | M | v2.0 | Partly: the `--engine v2` preview chains each incident it seals, puts number and hash in the alert, and `verify` checks the database; not yet checked with a real mail on the device | US-14 |
 | FR-22 | Report a cancelled alert, a disarm after an incident, an unclean stop and a state change made outside spy | S | v2.0 | Planned | US-15 |
 | FR-23 | Send at most 100 alert emails in any 24 hours, then one summary | M | v2.0 | Planned | US-16 |
 | FR-24 | Delete local evidence after the retention period; provide `erase` for one incident or all | M | v2.0 | Partly: v1 queue expiry and `erase --all` | US-17 |
@@ -238,7 +238,7 @@ Test names without a path suffix exist in the repository today. "Planned" tests 
 | FR-17, FR-18 | US-11 | Planned: fake notices; manual on device | R-10 |
 | FR-19 | US-12 | Planned | R-07 |
 | FR-20 | US-13 | `test_a_valid_file_gives_typed_rules_and_the_file_hash`, `test_an_invalid_file_after_a_valid_one_keeps_the_previous_rules`, `test_no_valid_file_at_first_start_uses_the_builtin_rules`, `test_bad_rules_are_rejected_with_a_message_that_names_the_problem` (matching and suppression: planned, issue 19) | R-07 |
-| FR-21 | US-14 | `test_sealing_chains_the_incident_and_moves_the_head`, `test_sealing_a_later_incident_seals_the_earlier_one_first`, `test_an_incident_lost_on_the_way_to_sealing_is_sealed_later`, the chain tests in `test_chain.py`; planned: `verify` and tamper cases on the database | R-03 |
+| FR-21 | US-14 | `test_sealing_chains_the_incident_and_moves_the_head`, `test_sealing_a_later_incident_seals_the_earlier_one_first`, `test_an_incident_lost_on_the_way_to_sealing_is_sealed_later`, the chain tests in `test_chain.py`, the `verify` and tamper cases in `test_verify.py`, `test_the_mail_is_given_the_stored_number_and_hash` | R-03 |
 | FR-22 | US-15 | Planned: cancel, kill, external change | R-01 |
 | FR-23 | US-16 | Planned: clock-injected | R-07, R-09 |
 | FR-24 | US-17 | `test_screenshot_expires_after_7_days_and_the_entry_after_30`, `test_leftover_files_expire`, `test_sender_purges_before_sending_and_not_on_every_poll`, `test_erase_all_removes_everything_and_reports_it`, `test_erase_needs_a_clear_yes`; planned: per-incident erase | R-02 |

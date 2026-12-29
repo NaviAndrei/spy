@@ -10,6 +10,16 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
 
 ## [Unreleased]
 
+### Added
+
+- `python -m spy verify` checks the v2 database without changing it: the hash
+  chain, the chain head, and the stored details, events and screenshots against
+  their digests. It names the first broken incident and prints no incident
+  content. `--expect SEQ HASH` compares it with values kept elsewhere, which
+  also exposes removed newest records (FR-21, NFR-11).
+- Alert mails of the v2 preview carry the incident number and its hash, as
+  `X-Spy-Seq` and `X-Spy-Hash` headers and in the body (FR-21).
+
 ## [2.0.0-alpha.1] - 2026-12-29
 
 A pre-release. The new engine is a preview behind `--engine v2`; without that

@@ -70,7 +70,8 @@ class Sender:
         details, screenshot = self._content(row.incident_seq)
         started = time.monotonic()
         try:
-            send_alert(self.cfg.email, details, screenshot)
+            witness = self.db.witness(row.incident_seq)
+            send_alert(self.cfg.email, details, screenshot, witness)
         except Exception as e:  # noqa: BLE001 - every failure is retried
             ctx["duration_ms"] = int((time.monotonic() - started) * 1000)
             ctx["error"] = type(e).__name__

@@ -7,6 +7,7 @@ Usage:
     python -m spy disarm       # disarm: stop alerting
     python -m spy status       # watcher health, armed state, last alert, autostart
     python -m spy erase --all  # delete all queued alerts and screenshots
+    python -m spy verify       # check the v2 evidence chain (read-only)
     python -m spy test-email   # send a test email to verify SMTP settings
     python -m spy set-password # store the Gmail App Password encrypted
 """
@@ -55,7 +56,13 @@ from spy.outbox import (
 )
 from spy.service import run_forever, start_sender
 from spy.state import StateStore, default_state_path
-from spy.store import Store, StoreError, default_database_path, unsent_summary
+from spy.store import (
+    Store,
+    StoreError,
+    default_database_path,
+    unsent_summary,
+    verify_store,
+)
 
 # Not __name__: under `python -m` that is "__main__", outside the spy logger.
 log = logging.getLogger("spy.cli")
@@ -153,6 +160,29 @@ def _autostart() -> str:
     if path is None:
         return "unknown (no Windows Startup folder)"
     return "installed" if path.is_file() else "NOT installed (see install_startup.ps1)"
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    """0 if all that could be checked holds, 1 otherwise."""
+    try:
+        report = verify_store(default_database_path(), args.expect)
+    except StoreError as e:
+        print(f"Not checked: {e}", file=sys.stderr)
+        return 1
+    print(report.message)
+    return 0 if report.ok else 1
+
+
+class _Expect(argparse.Action):
+    """SEQ HASH, checked here so that a wrong value is a usage error."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        seq, digest = values[0], values[1].lower()
+        if not (seq.isascii() and seq.isdigit() and int(seq) > 0):
+            parser.error("--expect: SEQ must be a positive whole number")
+        if len(digest) != 64 or set(digest) - set("0123456789abcdef"):
+            parser.error("--expect: HASH must be 64 hexadecimal characters")
+        setattr(namespace, self.dest, (int(seq), digest))
 
 
 def cmd_erase(_args: argparse.Namespace) -> int:
@@ -455,6 +485,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--all", action="store_true", required=True, help="Erase everything stored"
     )
     erase_parser.set_defaults(func=cmd_erase)
+    verify_parser = sub.add_parser(
+        "verify", help="Check the v2 evidence chain (read-only)"
+    )
+    verify_parser.add_argument(
+        "--expect",
+        nargs=2,
+        metavar=("SEQ", "HASH"),
+        action=_Expect,
+        help="Values from an alert mail; exposes removed newest records",
+    )
+    verify_parser.set_defaults(func=cmd_verify)
     sub.add_parser("test-email", help="Send a test email to verify SMTP config").set_defaults(
         func=cmd_test_email
     )

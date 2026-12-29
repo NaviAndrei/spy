@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any, Protocol, Self
 
 from spy import protect
-from spy.chain import ChainRecord, compute_hash
+from spy.chain import ChainRecord, compute_hash, verify_chain
 
 log = logging.getLogger("spy.store")
 
@@ -323,6 +323,169 @@ def unsent_summary(db_path: Path) -> tuple[int, str | None] | None:
     return count, error[0] if error else None
 
 
+@dataclass(frozen=True)
+class VerifyReport:
+    """What `verify_store` found. `first` and `last` are the sealed range checked,
+    None if there is no sealed incident. `message` holds numbers and reasons only,
+    never incident content."""
+
+    ok: bool
+    first: int | None
+    last: int | None
+    message: str
+
+
+def verify_store(
+    db_path: Path,
+    expected: tuple[int, str] | None = None,
+    *,
+    protector: Protector = protect,
+    evidence_dir: Path | None = None,
+) -> VerifyReport:
+    """Check the chain, the chain head and the stored content against the digests.
+    The file is opened read-only. `expected` is a sequence number and hash kept
+    elsewhere, such as in an alert mail. Raises StoreError if the database cannot
+    be checked."""
+    db_path = Path(db_path)
+    if not db_path.is_file():
+        raise StoreError("There is no v2 database yet, so there is nothing to check")
+    folder = Path(evidence_dir) if evidence_dir else db_path.parent / "evidence"
+    try:
+        conn = sqlite3.connect(
+            db_path.resolve().as_uri() + "?mode=ro",
+            uri=True,
+            timeout=BUSY_TIMEOUT_MS / 1000,
+            isolation_level=None,
+        )
+        try:
+            conn.execute("BEGIN")  # one snapshot, while the watcher may be writing
+            version = _schema_version(conn)
+            if version == 0:
+                raise StoreError("The database is empty, so there is nothing to check")
+            if version > len(MIGRATIONS):
+                raise StoreError("The database was written by a newer spy")
+            return _verify(conn, expected, protector, folder)
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        raise StoreError(f"The database cannot be read: {e}") from e
+
+
+def _verify(
+    conn: sqlite3.Connection,
+    expected: tuple[int, str] | None,
+    protector: Protector,
+    folder: Path,
+) -> VerifyReport:
+    rows = conn.execute(
+        "SELECT seq, created_ts, rule_id, severity, details_sha256, events_sha256, "
+        "evidence_sha256, prev_hash, hash, status, details_json "
+        "FROM incident ORDER BY seq"
+    ).fetchall()
+    # The newest ones may still be capturing: they are not in the chain yet.
+    while rows and rows[-1][8] is None and rows[-1][9] == "capturing":
+        rows.pop()
+    records = [ChainRecord(*r[:7], prev_hash=r[7], hash=r[8]) for r in rows]
+    first = records[0].seq if records else None
+    last = records[-1].seq if records else None
+
+    def broken(message: str) -> VerifyReport:
+        return VerifyReport(False, first, last, message)
+
+    chain = verify_chain(records)
+    bad_seq, reason = chain.first_broken_seq, chain.reason
+    for row in rows:
+        if bad_seq is not None and row[0] >= bad_seq:
+            break
+        problem = _content_problem(conn, row, protector, folder)
+        if problem:
+            bad_seq, reason = row[0], problem
+            break
+    if bad_seq is not None:
+        return broken(f"Broken at incident {bad_seq}: {reason}")
+
+    meta = dict(
+        conn.execute(
+            "SELECT key, value FROM meta "
+            "WHERE key IN ('chain_head_seq', 'chain_head_hash')"
+        ).fetchall()
+    )
+    head = (meta.get("chain_head_seq"), meta.get("chain_head_hash"))
+    newest = (str(last), records[-1].hash) if records else ("0", "")
+    # With every record expired, the head is all that is left of the chain.
+    if records and head != newest:
+        return broken(
+            f"Broken at incident {head[0]}: the chain head does not match "
+            "the newest record"
+        )
+
+    note = ""
+    if expected is not None:
+        seq, digest = expected
+        if first is not None and seq < first:
+            note = (
+                f"; incident {seq} is older than the oldest kept one, "
+                "so it cannot be checked"
+            )
+        else:
+            found = next((r.hash for r in records if r.seq == seq), None)
+            if found is None:
+                return broken(f"Mismatch: the expected incident {seq} is missing")
+            if found != digest:
+                return broken(f"Mismatch: incident {seq} has a different hash")
+            note = f"; incident {seq} matches the expected hash"
+    if not records:
+        return VerifyReport(True, None, None, "OK: no sealed incidents yet")
+    return VerifyReport(True, first, last, f"OK: incidents {first} to {last}{note}")
+
+
+def _content_problem(
+    conn: sqlite3.Connection, row: tuple, protector: Protector, folder: Path
+) -> str | None:
+    """Why the stored content of a sealed incident does not fit its digests.
+    Content that was deliberately removed is not a problem; its digest stays."""
+    seq, details_sha, events_sha, evidence_sha = row[0], row[4], row[5], row[6]
+    status, details = row[9], row[10]
+    try:
+        if details is not None:
+            blob = base64.b64decode(details, validate=True)
+            if _sha256(protector.unprotect(blob)) != details_sha:
+                return "the details were changed"
+        if events_sha is not None:
+            events = [
+                {
+                    "ts": ts,
+                    "sensor": sensor,
+                    "type": type_,
+                    "attrs": json.loads(
+                        protector.unprotect(base64.b64decode(attrs, validate=True))
+                    ),
+                }
+                for _id, ts, sensor, type_, attrs in Store._linked_event_rows(conn, seq)
+            ]
+            if _sha256(_canonical(events)) != events_sha:
+                return "the events were changed"
+        if evidence_sha is not None:
+            shot = conn.execute(
+                "SELECT path, deleted_ts FROM evidence "
+                "WHERE incident_seq = ? AND kind = ?",
+                (seq, SCREENSHOT),
+            ).fetchone()
+            if shot is None:
+                return "the screenshot record is missing"
+            if shot[1] is None:
+                path = folder / Path(shot[0]).name
+                # A cancel deletes the file first and records it just after.
+                gone = status == "cancelled" and not path.exists()
+                if not gone and (
+                    _sha256(protector.unprotect(path.read_bytes())) != evidence_sha
+                ):
+                    return "the screenshot was changed"
+    except _READ_FAILURES as e:
+        return f"stored content cannot be read ({type(e).__name__})"
+    return None
+
+
 class Store:
     """The database at `db_path`. The folder must already exist.
 
@@ -511,6 +674,13 @@ class Store:
         """Epoch milliseconds. Nothing is decrypted."""
         query = "SELECT created_ts FROM incident WHERE seq = ?"
         return self._row(query, "incident", seq)[0]
+
+    def witness(self, seq: int) -> tuple[int, str] | None:
+        """The number and hash of a sealed incident, to be kept somewhere else.
+        Nothing is decrypted."""
+        query = "SELECT hash FROM incident WHERE seq = ?"
+        digest = self._row(query, "incident", seq)[0]
+        return (seq, digest) if digest else None
 
     def set_incident_status(self, seq: int, status: str) -> None:
         """Move an incident along its lifecycle. Nothing is decrypted, so an

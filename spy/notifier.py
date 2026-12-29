@@ -16,7 +16,10 @@ def build_message(
     email_cfg: EmailConfig,
     details: AlertDetails,
     screenshot: bytes | None,
+    witness: tuple[int, str] | None = None,
 ) -> EmailMessage:
+    """`witness` is the incident's sequence number and hash: the copy in the
+    mailbox is what `spy verify --expect` compares the database with."""
     msg = EmailMessage()
     msg["Subject"] = f"⚠ spy: activity detected on {details.hostname}"
     msg["From"] = email_cfg.sender
@@ -32,6 +35,16 @@ def build_message(
     ]
     if screenshot is None:
         body_lines += ["", "(no screenshot: capture failed, or it could not be kept)"]
+    if witness is not None:
+        seq, digest = witness
+        msg["X-Spy-Seq"] = str(seq)
+        msg["X-Spy-Hash"] = digest
+        body_lines += [
+            "",
+            f"Incident:  {seq}",
+            f"Hash:      {digest}",
+            f"Check with: python -m spy verify --expect {seq} {digest}",
+        ]
     msg.set_content("\n".join(body_lines))
 
     if screenshot is not None:
@@ -46,8 +59,9 @@ def send_alert(
     email_cfg: EmailConfig,
     details: AlertDetails,
     screenshot: bytes | None,
+    witness: tuple[int, str] | None = None,
 ) -> None:
-    msg = build_message(email_cfg, details, screenshot)
+    msg = build_message(email_cfg, details, screenshot, witness)
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as smtp:
         smtp.starttls(context=ssl.create_default_context())
         smtp.login(email_cfg.sender, email_cfg.app_password)

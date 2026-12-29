@@ -37,11 +37,13 @@ class Mail:
 
     def __init__(self):
         self.sent = []
+        self.witnesses = []
         self.error: Exception | None = None
 
-    def __call__(self, email_cfg, details, screenshot):
+    def __call__(self, email_cfg, details, screenshot, witness=None):
         if self.error is not None:
             raise self.error
+        self.witnesses.append(witness)
         self.sent.append((details, screenshot))
 
 
@@ -228,3 +230,11 @@ def test_a_stalled_send_blocks_neither_a_new_incident_nor_a_cancel(db, monkeypat
             time.sleep(0.01)
         stop.set()
     assert db.unsent_deliveries() == ()
+
+
+def test_the_mail_is_given_the_stored_number_and_hash(db, mail):
+    seq = queued(db)
+
+    delivery.Sender(config(), db).step(NOW)
+
+    assert mail.witnesses == [(seq, db.get_incident(seq).hash)]
