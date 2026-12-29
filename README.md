@@ -123,15 +123,18 @@ entry off in Task Manager.
 `python -m spy run --engine v2` runs the engine that is being built for v2.0.
 It is off by default, and without the flag spy behaves as described above.
 
-- **It sends no email** for new incidents, so do not rely on it to alert you.
-  Alerts that v1 had already queued are still sent. The banner still says that
-  an email is sent.
+- It mails each incident once the send delay is over. A failed send is retried
+  after 30 s, doubling to 600 s, also after a restart. Alerts that v1 had
+  already queued are still sent. Incidents queued by an earlier preview run are
+  mailed at the next start.
+- There is **no daily email cap** yet. A mail can arrive twice if spy stops
+  just after the server accepted it.
 - Arm, disarm, the arming delay, the cooldown and the send delay work as in v1.
   Each alert becomes an incident in `%APPDATA%\spy\spy.db`, with its screenshot
   in `%APPDATA%\spy\evidence\`. Details and screenshots are encrypted for your
   Windows account. Disarming within the send delay cancels the incident and
-  deletes the screenshot; the record without it stays. `status` does not count
-  these incidents.
+  deletes the screenshot; the record without it stays. `status` shows how many
+  wait to be sent and the latest send error.
 - **Preview data does not expire**, and `erase --all` does not delete it. To
   delete it, quit spy and then run:
 
@@ -144,7 +147,7 @@ Remove-Item "$env:APPDATA\spy\spy.db*", "$env:APPDATA\spy\evidence" -Recurse
 | Command              | Effect                                            |
 |-----------------------|---------------------------------------------------|
 | `python -m spy run`             | Start the watcher + tray icon (blocks)             |
-| `python -m spy run --engine v2` | Preview of the v2.0 engine; sends no email         |
+| `python -m spy run --engine v2` | Preview of the v2.0 engine                         |
 | `python -m spy arm`             | Arm — next activity triggers an alert              |
 | `python -m spy disarm`          | Disarm — stop alerting                             |
 | `python -m spy status`          | Show watcher health, armed state, autostart        |

@@ -16,8 +16,8 @@ Sealing puts an incident into the hash chain (spy.chain) and moves the chain
 head in the same transaction. Incidents are sealed in the order of their
 numbers: sealing one first seals any earlier one still waiting.
 
-Sending and retention are not here. Only the v2 preview engine (spy.engine)
-calls this module.
+Sending (spy.delivery) and retention are not here. Only the v2 preview engine
+and its sender call this module.
 """
 
 from __future__ import annotations
@@ -300,6 +300,29 @@ def default_database_path() -> Path:
     return app_data_dir() / "spy.db"
 
 
+def unsent_summary(db_path: Path) -> tuple[int, str | None] | None:
+    """How many deliveries wait, and the latest error among them; None if there
+    is no database or it cannot be read. For `status`: the file is opened
+    read-only, so it is never created, migrated or moved aside."""
+    if not db_path.is_file():
+        return None
+    try:
+        conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)
+        try:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM delivery WHERE state = 'queued'"
+            ).fetchone()[0]
+            error = conn.execute(
+                "SELECT last_error FROM delivery WHERE state = 'queued' "
+                "AND last_error IS NOT NULL ORDER BY next_attempt_ts DESC LIMIT 1"
+            ).fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
+    return count, error[0] if error else None
+
+
 class Store:
     """The database at `db_path`. The folder must already exist.
 
@@ -395,7 +418,9 @@ class Store:
             return True
         return (
             conn.execute(
-                "SELECT 1 FROM audit WHERE revision = ? LIMIT 1", (revision,)
+                "SELECT 1 FROM audit WHERE revision = ? "
+                "AND action IN ('arm', 'disarm') LIMIT 1",
+                (revision,),
             ).fetchone()
             is not None
         )
@@ -481,6 +506,11 @@ class Store:
             query += " WHERE status IN (" + ", ".join("?" * len(statuses)) + ")"
         rows = self._rows(query + " ORDER BY seq", statuses)
         return self._readable(rows, self._incident, "incident")
+
+    def created_ts(self, seq: int) -> int:
+        """Epoch milliseconds. Nothing is decrypted."""
+        query = "SELECT created_ts FROM incident WHERE seq = ?"
+        return self._row(query, "incident", seq)[0]
 
     def set_incident_status(self, seq: int, status: str) -> None:
         """Move an incident along its lifecycle. Nothing is decrypted, so an
@@ -702,28 +732,55 @@ class Store:
     def update_delivery(self, delivery: Delivery) -> None:
         """Save a changed delivery. Its incident cannot change. `last_error` is
         stored as plain text, so it must hold no incident content."""
-        if delivery.state not in DELIVERY_STATES:
-            raise TransitionError("Unknown delivery state")
         with self._transaction() as conn:
-            row = conn.execute(
-                "SELECT state FROM delivery WHERE id = ?", (delivery.id,)
-            ).fetchone()
-            if row is None:
-                raise NotFoundError(f"There is no delivery {delivery.id}")
-            if row[0] != "queued":
-                raise TransitionError(f"Delivery {delivery.id} is already final")
+            self._update_delivery(conn, delivery)
+
+    def record_delivery_result(self, delivery: Delivery, ts: float) -> None:
+        """Save the outcome of one send with its audit row (NFR-14); a sent one
+        also moves its incident to `sent`. All in one transaction."""
+        outcome = "sent" if delivery.state == "sent" else delivery.last_error
+        with self._transaction() as conn:
+            self._update_delivery(conn, delivery)
+            if delivery.state == "sent":
+                conn.execute(
+                    "UPDATE incident SET status = 'sent' "
+                    "WHERE seq = ? AND status = 'queued'",
+                    (delivery.incident_seq,),
+                )
             conn.execute(
-                "UPDATE delivery SET state = ?, attempts = ?, next_attempt_ts = ?, "
-                "sent_ts = ?, last_error = ? WHERE id = ?",
+                "INSERT INTO audit (ts, action, source, revision, detail) "
+                "SELECT ?, 'delivery', 'sender', revision, ? FROM agent_state",
                 (
-                    delivery.state,
-                    delivery.attempts,
-                    delivery.next_attempt_ts,
-                    delivery.sent_ts,
-                    delivery.last_error,
-                    delivery.id,
+                    ts,
+                    (
+                        f"incident {delivery.incident_seq}, "
+                        f"attempt {delivery.attempts}: {outcome}"
+                    ),
                 ),
             )
+
+    def _update_delivery(self, conn: sqlite3.Connection, delivery: Delivery) -> None:
+        if delivery.state not in DELIVERY_STATES:
+            raise TransitionError("Unknown delivery state")
+        row = conn.execute(
+            "SELECT state FROM delivery WHERE id = ?", (delivery.id,)
+        ).fetchone()
+        if row is None:
+            raise NotFoundError(f"There is no delivery {delivery.id}")
+        if row[0] != "queued":
+            raise TransitionError(f"Delivery {delivery.id} is already final")
+        conn.execute(
+            "UPDATE delivery SET state = ?, attempts = ?, next_attempt_ts = ?, "
+            "sent_ts = ?, last_error = ? WHERE id = ?",
+            (
+                delivery.state,
+                delivery.attempts,
+                delivery.next_attempt_ts,
+                delivery.sent_ts,
+                delivery.last_error,
+                delivery.id,
+            ),
+        )
 
     def unsent_deliveries(self) -> tuple[Delivery, ...]:
         rows = self._rows(_SELECT_DELIVERY + " WHERE state = 'queued' ORDER BY id")

@@ -1,6 +1,6 @@
 """The v2 engine, behind `spy run --engine v2` (ADR-016): input while armed
-becomes a sealed, encrypted incident in the local database, ready to be sent.
-Sending it is not built yet.
+becomes a sealed, encrypted incident in the local database. spy.delivery sends
+it once it is released.
 
 Two threads do the work. The engine thread reads events, applies the rule, takes
 the screenshot and stores the incident; it also cancels and releases. The

@@ -4,6 +4,7 @@ import json
 import sqlite3
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ from spy.health import default_health_path, read_health
 from spy.logging_setup import default_log_path
 from spy.outbox import default_outbox_path
 from spy.state import StateStore, default_state_path
-from spy.store import default_database_path
+from spy.store import Store, default_database_path
 
 
 def test_run_starts_disarmed_even_if_left_armed(tmp_path, monkeypatch):
@@ -264,7 +265,7 @@ def started(monkeypatch):
     monkeypatch.setattr(cli, "set_level", lambda level: None)
     monkeypatch.setattr(cli, "load_config", lambda: cfg)
     monkeypatch.setattr(cli, "get_default_detector", lambda: None)
-    for name in ("run_forever", "run_engine", "start_sender"):
+    for name in ("run_forever", "run_engine", "start_sender", "start_delivery"):
         monkeypatch.setattr(
             cli, name, lambda *a, name=name: calls.__setitem__(name, a)
         )
@@ -287,7 +288,7 @@ def test_without_the_flag_the_v1_watcher_runs_and_no_v2_database_appears(started
 def test_the_flag_runs_v2_and_keeps_sending_what_v1_queued(started):
     assert cli.main(["run", "--engine", "v2"]) == 0
 
-    assert set(started) == {"run_engine", "start_sender"}
+    assert set(started) == {"run_engine", "start_sender", "start_delivery"}
     assert started["run_engine"][3].db_path == default_database_path()
     assert default_database_path().exists()
 
@@ -303,3 +304,22 @@ def test_v2_refuses_a_database_from_a_newer_spy(started, capsys):
 
     assert started == {}
     assert "newer spy" in capsys.readouterr().err
+
+
+def test_status_shows_what_v2_still_has_to_send(capsys):
+    path = default_database_path()
+    cli.main(["status"])
+    assert "v2 " not in capsys.readouterr().out
+    assert not path.exists()  # status creates nothing
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with Store(path) as db:
+        row = db.create_delivery(None)
+        db.update_delivery(
+            replace(row, attempts=1, last_error="SMTPAuthenticationError")
+        )
+    cli.main(["status"])
+
+    out = capsys.readouterr().out
+    assert "v2 incidents waiting to send: 1" in out
+    assert "set-password" in out

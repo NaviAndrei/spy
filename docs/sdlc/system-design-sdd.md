@@ -126,7 +126,7 @@ sequenceDiagram
 | `spy/protect.py` | Encrypt and decrypt (interface plus DPAPI) | none | Exists; protects the v1 queue |
 | `spy/vault.py` | The app password, encrypted on disk | `config`, `protect` | Exists |
 | `spy/banner.py` | Monitoring notice after activity while armed | `state`, `detector` | Exists |
-| `spy/delivery.py` | Queue, backoff, email cap | `store`, `notifier` | From `outbox.py` backoff |
+| `spy/delivery.py` | Queue, backoff, email cap | `store`, `notifier` | Exists, used by the v2 preview; no cap yet |
 | `spy/notifier.py` | Build and send mail | `config` | Exists |
 | `spy/health.py` | Heartbeat | `config` | Exists |
 | `spy/logging_setup.py` | Logs, 30-day log expiry and crash hooks | `config` | Exists |

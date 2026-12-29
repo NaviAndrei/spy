@@ -2,7 +2,7 @@
 
 Usage:
     python -m spy run          # start the background watcher (+ tray icon if available)
-    python -m spy run --engine v2  # preview of the new engine: sends no email
+    python -m spy run --engine v2  # preview of the new engine
     python -m spy arm          # arm: activity from now on will trigger an alert
     python -m spy disarm       # disarm: stop alerting
     python -m spy status       # watcher health, armed state, last alert, autostart
@@ -34,6 +34,7 @@ from spy.config import (
     plaintext_password,
     remove_plaintext_password,
 )
+from spy.delivery import start_delivery
 from spy.detector import get_default_detector
 from spy.engine import run_engine
 from spy.health import Health, HealthReporter, default_health_path, read_health
@@ -54,7 +55,7 @@ from spy.outbox import (
 )
 from spy.service import run_forever, start_sender
 from spy.state import StateStore, default_state_path
-from spy.store import Store, StoreError, default_database_path
+from spy.store import Store, StoreError, default_database_path, unsent_summary
 
 # Not __name__: under `python -m` that is "__main__", outside the spy logger.
 log = logging.getLogger("spy.cli")
@@ -108,10 +109,25 @@ def cmd_status(_args: argparse.Namespace) -> int:
     else:
         print("watcher: NOT running")
     print(f"pending alerts: {Outbox(default_outbox_path()).count()}")
+    _print_v2_queue()
     print(f"autostart: {_autostart()}")
     print(f"password: {password_status()}")
     print(f"log file: {default_log_path()}")
     return 0
+
+
+def _print_v2_queue() -> None:
+    """Nothing is printed for someone who never ran the v2 preview."""
+    summary = unsent_summary(default_database_path())
+    if summary is None:
+        return
+    count, error = summary
+    print(f"v2 incidents waiting to send: {count}")
+    if error == "SMTPAuthenticationError":
+        print("v2 last send error: the mail server rejected the App Password")
+        print("  set it again with: python -m spy set-password")
+    elif error:
+        print(f"v2 last send error: {error}")
 
 
 def _when(timestamp: float) -> str:
@@ -355,7 +371,7 @@ def _watch(engine: str) -> int:
         if database is None:
             return 1
         log.warning(
-            "Engine v2 is a preview: incidents are stored but no email is sent for them"
+            "Engine v2 is a preview: no email cap and no expiry of its data yet"
         )
 
     store = _store()
@@ -376,6 +392,7 @@ def _watch(engine: str) -> int:
     else:
         # What v1 already queued is still sent and still expires.
         start_sender(cfg, outbox, health, stop)
+        start_delivery(cfg, database, health, stop)
         target, args, name = (
             run_engine,
             (detector, store, cfg, database, health, stop),
@@ -421,7 +438,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--engine",
         choices=("v1", "v2"),
         default="v1",
-        help="v2 is a preview: incidents are stored, no email is sent for them",
+        help="v2 is a preview: no email cap and no expiry of its data yet",
     )
     run_parser.set_defaults(func=cmd_run)
     sub.add_parser("arm", help="Arm: trigger an alert on the next activity").set_defaults(

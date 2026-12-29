@@ -23,9 +23,16 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
   the screenshot is taken before any network call, and incidents are hash
   chained in sequence order. Disarm within the send delay cancels the incident
   and deletes its screenshot. An incident left unfinished by a stop is sealed
-  and queued at the next start. **It sends no email yet.** Preview data does
+  and queued at the next start. Preview data does
   not expire and `erase --all` does not delete it (FR-03, FR-04, FR-06, FR-13,
   FR-16, FR-21).
+- `spy/delivery.py`: the v2 preview now mails each released incident, on its
+  own thread. A failed send is retried after 30 s, doubling to 600 s, and the
+  attempts survive a restart. Every result is recorded in the audit table, and
+  `status` shows how many wait and the latest error, naming a rejected App
+  Password. If spy stops after the server accepted a mail and before that is
+  saved, the mail is sent again. There is no daily email cap yet (NFR-09,
+  NFR-11, NFR-14).
 - `spy/rules.py`: reads and checks a TOML rules file (id, severity, `match` or
   `sequence`, `within_seconds`, `suppress_seconds`, `allow`). It rejects
   duplicate ids, unknown keys, wrong types, negative windows, an empty file and
