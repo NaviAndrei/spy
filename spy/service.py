@@ -214,6 +214,22 @@ def _repeat(
         stop.wait(interval)
 
 
+def start_sender(
+    cfg: Config,
+    outbox: Outbox,
+    health: HealthReporter | None,
+    stop: threading.Event,
+) -> None:
+    """Send the v1 queue and expire old data, on a daemon thread."""
+    sender = Sender(cfg, outbox, health, stop)
+    threading.Thread(
+        target=_repeat,
+        args=("Sender", sender.step, cfg.detector.poll_interval_seconds, stop),
+        name="sender",
+        daemon=True,
+    ).start()
+
+
 def run_forever(
     detector: Detector,
     store: StateStore,
@@ -230,13 +246,8 @@ def run_forever(
     stop = stop or threading.Event()
     interval = cfg.detector.poll_interval_seconds
     watcher = Watcher(detector, store, cfg, outbox)
-    sender = Sender(cfg, outbox, health, stop)
-    threading.Thread(
-        target=_repeat,
-        args=("Sender", sender.step, interval, stop),
-        name="sender",
-        daemon=True,
-    ).start()
+    start_sender(cfg, outbox, health, stop)
+
     def report() -> None:
         health.beat()
         health.record_state(watcher.armed, store.problem)

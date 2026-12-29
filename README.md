@@ -55,7 +55,8 @@ alert if touched" is built for.
   30, the same for unreadable `.bad` entries. This happens only while spy runs.
 - **Erase:** `python -m spy erase --all` deletes everything queued, after you
   type `yes`. It overwrites before deleting, which cannot guarantee removal from
-  an SSD or a backup.
+  an SSD or a backup. It does not delete data from the
+  [v2 preview](#preview-the-v2-engine), which also does not expire.
 - **What erase leaves:** log files in `%APPDATA%\spy\logs\` (lines are dropped
   after 30 days, while spy runs) and the alert emails. To erase those now,
   delete the log folder with spy stopped, then search your mailbox for `spy:
@@ -117,11 +118,33 @@ It does not check where the shortcut points, so run the script again if you
 move the folder or change Python, and it cannot tell whether you switched the
 entry off in Task Manager.
 
+## Preview: the v2 engine
+
+`python -m spy run --engine v2` runs the engine that is being built for v2.0.
+It is off by default, and without the flag spy behaves as described above.
+
+- **It sends no email** for new incidents, so do not rely on it to alert you.
+  Alerts that v1 had already queued are still sent. The banner still says that
+  an email is sent.
+- Arm, disarm, the arming delay, the cooldown and the send delay work as in v1.
+  Each alert becomes an incident in `%APPDATA%\spy\spy.db`, with its screenshot
+  in `%APPDATA%\spy\evidence\`. Details and screenshots are encrypted for your
+  Windows account. Disarming within the send delay cancels the incident and
+  deletes the screenshot; the record without it stays. `status` does not count
+  these incidents.
+- **Preview data does not expire**, and `erase --all` does not delete it. To
+  delete it, quit spy and then run:
+
+```powershell
+Remove-Item "$env:APPDATA\spy\spy.db*", "$env:APPDATA\spy\evidence" -Recurse
+```
+
 ## CLI reference
 
 | Command              | Effect                                            |
 |-----------------------|---------------------------------------------------|
 | `python -m spy run`             | Start the watcher + tray icon (blocks)             |
+| `python -m spy run --engine v2` | Preview of the v2.0 engine; sends no email         |
 | `python -m spy arm`             | Arm — next activity triggers an alert              |
 | `python -m spy disarm`          | Disarm — stop alerting                             |
 | `python -m spy status`          | Show watcher health, armed state, autostart        |

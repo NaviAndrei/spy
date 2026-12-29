@@ -18,31 +18,41 @@ before it. Requirement IDs (FR-nn, NFR-nn) refer to
 
 ### Added
 
+- `python -m spy run --engine v2`, a preview of the new engine, off by default.
+  Input while armed becomes a sealed, encrypted incident in the v2 database:
+  the screenshot is taken before any network call, and incidents are hash
+  chained in sequence order. Disarm within the send delay cancels the incident
+  and deletes its screenshot. An incident left unfinished by a stop is sealed
+  and queued at the next start. **It sends no email yet.** Preview data does
+  not expire and `erase --all` does not delete it (FR-03, FR-04, FR-06, FR-13,
+  FR-16, FR-21).
 - `spy/rules.py`: reads and checks a TOML rules file (id, severity, `match` or
   `sequence`, `within_seconds`, `suppress_seconds`, `allow`). It rejects
   duplicate ids, unknown keys, wrong types, negative windows, an empty file and
   a file over 64 KiB. A bad file keeps the previous rules, or the built-in input
   and unlock rules at first start, and the error names the line or rule. The
-  file hash is returned for the caller to record. Nothing uses it yet; matching
+  file hash is returned for the caller to record. The agent does not read the
+  file yet, and the v2 preview applies only the built-in input rule; matching
   is a later issue (FR-20, NFR-16).
 - `spy/events.py` and `spy/sensors/`: the event and sensor contract, a queue of
   at most 10,000 events that never blocks a sensor and reports how many it
   dropped, events from sensors kept only while armed, and an input sensor that
-  turns the existing detector into `input.activity` events. Nothing uses them
-  yet (FR-16, FR-04, NFR-04, NFR-15).
+  turns the existing detector into `input.activity` events. Only the v2 preview
+  uses them (FR-16, FR-04, NFR-04, NFR-15).
 - `spy/store.py`, the v2 SQLite database: schema version 1, ordered forward
   migrations, refusal of a newer schema, a corrupt file moved aside, and the
-  armed state written together with its audit row. Nothing uses it yet (FR-16).
+  armed state written together with its audit row. Only the v2 preview uses the
+  database, and `state.json` still holds the armed state (FR-16).
 - `spy/chain.py`, the evidence chain: canonical SHA-256 hashing of sealed
   incidents (format version 1) and verification that names the first broken
   sequence number, tolerates records expired by retention and, given an
-  expected newest hash, detects removed newest records. Nothing uses it yet
-  (FR-21).
+  expected newest hash, detects removed newest records. The v2 preview chains
+  incidents; there is no `verify` command yet (FR-21).
 - `spy/store.py` stores events, incidents, event links, screenshots and
   deliveries. Event attributes, incident details and screenshot files are
   encrypted for the current user, digests of the plaintext are kept for the
   chain, illegal incident status changes are refused and unreadable rows are
-  skipped and reported. Nothing uses it yet (FR-16, FR-29, NFR-09).
+  skipped and reported. Only the v2 preview uses it (FR-16, FR-29, NFR-09).
 - CI measures line coverage and fails when `spy/store.py`, `spy/chain.py` or
   `spy/rules.py` is under 80%, once each file exists (NFR-16).
 

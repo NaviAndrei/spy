@@ -1,5 +1,7 @@
 import argparse
+import contextlib
 import json
+import sqlite3
 import tempfile
 import time
 from pathlib import Path
@@ -13,6 +15,7 @@ from spy.health import default_health_path, read_health
 from spy.logging_setup import default_log_path
 from spy.outbox import default_outbox_path
 from spy.state import StateStore, default_state_path
+from spy.store import default_database_path
 
 
 def test_run_starts_disarmed_even_if_left_armed(tmp_path, monkeypatch):
@@ -234,3 +237,69 @@ def test_run_with_a_bad_file_starts_disarmed_and_says_why(monkeypatch, caplog):
     assert armed == [False]
     assert path.with_name("state.json.bad").read_bytes() == b"{"
     assert "unreadable" in caplog.text
+
+
+# The preview engine flag (ADR-016)
+
+
+def test_run_uses_v1_unless_v2_is_asked_for():
+    parser = cli.build_parser()
+    assert parser.parse_args(["run"]).engine == "v1"
+    assert parser.parse_args(["run", "--engine", "v2"]).engine == "v2"
+
+
+@pytest.fixture
+def started(monkeypatch):
+    """`run` with everything that would start replaced by a record of it."""
+    cfg = Config(
+        email=EmailConfig(
+            sender="a@example.com", app_password="x", recipient="a@example.com"
+        ),
+        detector=DetectorConfig(),
+        alert=AlertConfig(),
+        path=Path("config.toml"),
+    )
+    calls = {}
+    monkeypatch.setattr(cli, "setup_logging", lambda: None)
+    monkeypatch.setattr(cli, "set_level", lambda level: None)
+    monkeypatch.setattr(cli, "load_config", lambda: cfg)
+    monkeypatch.setattr(cli, "get_default_detector", lambda: None)
+    for name in ("run_forever", "run_engine", "start_sender"):
+        monkeypatch.setattr(
+            cli, name, lambda *a, name=name: calls.__setitem__(name, a)
+        )
+    monkeypatch.setattr(spy.tray, "run_tray", lambda s: None)
+    monkeypatch.setattr(
+        cli,
+        "Banner",
+        lambda *a: argparse.Namespace(start=lambda: None, stop=lambda: None),
+    )
+    return calls
+
+
+def test_without_the_flag_the_v1_watcher_runs_and_no_v2_database_appears(started):
+    assert cli.main(["run"]) == 0
+
+    assert set(started) == {"run_forever"}
+    assert not default_database_path().exists()
+
+
+def test_the_flag_runs_v2_and_keeps_sending_what_v1_queued(started):
+    assert cli.main(["run", "--engine", "v2"]) == 0
+
+    assert set(started) == {"run_engine", "start_sender"}
+    assert started["run_engine"][3].db_path == default_database_path()
+    assert default_database_path().exists()
+
+
+def test_v2_refuses_a_database_from_a_newer_spy(started, capsys):
+    path = default_database_path()
+    path.parent.mkdir(parents=True)
+    with contextlib.closing(sqlite3.connect(path)) as conn, conn:
+        conn.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+        conn.execute("INSERT INTO meta VALUES ('schema_version', '99')")
+
+    assert cli.main(["run", "--engine", "v2"]) == 1
+
+    assert started == {}
+    assert "newer spy" in capsys.readouterr().err

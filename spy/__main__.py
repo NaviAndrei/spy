@@ -2,6 +2,7 @@
 
 Usage:
     python -m spy run          # start the background watcher (+ tray icon if available)
+    python -m spy run --engine v2  # preview of the new engine: sends no email
     python -m spy arm          # arm: activity from now on will trigger an alert
     python -m spy disarm       # disarm: stop alerting
     python -m spy status       # watcher health, armed state, last alert, autostart
@@ -34,6 +35,7 @@ from spy.config import (
     remove_plaintext_password,
 )
 from spy.detector import get_default_detector
+from spy.engine import run_engine
 from spy.health import Health, HealthReporter, default_health_path, read_health
 from spy.instance import AlreadyRunning, InstanceLock, default_lock_path
 from spy.logging_setup import (
@@ -50,8 +52,9 @@ from spy.outbox import (
     erase,
     file_kind,
 )
-from spy.service import run_forever
+from spy.service import run_forever, start_sender
 from spy.state import StateStore, default_state_path
+from spy.store import Store, StoreError, default_database_path
 
 # Not __name__: under `python -m` that is "__main__", outside the spy logger.
 log = logging.getLogger("spy.cli")
@@ -288,7 +291,7 @@ def _print_next_steps() -> None:
     print("Check it with: python -m spy test-email")
 
 
-def cmd_run(_args: argparse.Namespace) -> int:
+def cmd_run(args: argparse.Namespace) -> int:
     # Before anything else: a second copy must not disarm, or touch the queue.
     lock = InstanceLock(default_lock_path())
     try:
@@ -298,7 +301,7 @@ def cmd_run(_args: argparse.Namespace) -> int:
     except OSError as e:
         return _refuse_to_run(f"spy cannot use its lock file: {type(e).__name__}")
     try:
-        return _watch()
+        return _watch(getattr(args, "engine", "v1"))
     finally:
         lock.release()
 
@@ -309,7 +312,19 @@ def _refuse_to_run(message: str) -> int:
     return 1
 
 
-def _watch() -> int:
+def _open_database() -> Store | None:
+    """The v2 database, or None with the reason logged and printed."""
+    path = default_database_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return Store(path)
+    except (StoreError, OSError) as e:
+        log.error("Cannot use the v2 database: %s", e)
+        print(f"Cannot use the v2 database: {e}", file=sys.stderr)
+        return None
+
+
+def _watch(engine: str) -> int:
     setup_logging()
     try:
         cfg = load_config()
@@ -334,6 +349,14 @@ def _watch() -> int:
     )
     if cfg.plaintext_left:
         log.warning(PLAIN_TEXT_WARNING)
+    database = None
+    if engine == "v2":
+        database = _open_database()
+        if database is None:
+            return 1
+        log.warning(
+            "Engine v2 is a preview: incidents are stored but no email is sent for them"
+        )
 
     store = _store()
     store.start_disarmed()  # the armed state persists on disk; never start armed
@@ -343,12 +366,22 @@ def _watch() -> int:
     # Poll loop runs on a background thread; tray (if available) owns the
     # main thread, since some tray backends require that.
     stop = threading.Event()
-    poll_thread = threading.Thread(
-        target=run_forever,
-        args=(detector, store, cfg, Outbox(default_outbox_path()), health, stop),
-        name="watcher",
-        daemon=True,
-    )
+    outbox = Outbox(default_outbox_path())
+    if database is None:
+        target, args, name = (
+            run_forever,
+            (detector, store, cfg, outbox, health, stop),
+            "watcher",
+        )
+    else:
+        # What v1 already queued is still sent and still expires.
+        start_sender(cfg, outbox, health, stop)
+        target, args, name = (
+            run_engine,
+            (detector, store, cfg, database, health, stop),
+            "engine",
+        )
+    poll_thread = threading.Thread(target=target, args=args, name=name, daemon=True)
     poll_thread.start()
 
     # After the disarm above: never shows a stale state.
@@ -383,9 +416,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="spy", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("run", help="Start the background watcher + tray icon").set_defaults(
-        func=cmd_run
+    run_parser = sub.add_parser("run", help="Start the background watcher + tray icon")
+    run_parser.add_argument(
+        "--engine",
+        choices=("v1", "v2"),
+        default="v1",
+        help="v2 is a preview: incidents are stored, no email is sent for them",
     )
+    run_parser.set_defaults(func=cmd_run)
     sub.add_parser("arm", help="Arm: trigger an alert on the next activity").set_defaults(
         func=cmd_arm
     )
